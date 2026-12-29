@@ -1,0 +1,117 @@
+# 架构设计
+
+## 总体架构
+
+```mermaid
+flowchart LR
+  Browser[Vue/TS Web UI] --> API[Go HTTP API]
+  API --> Store[Job Store]
+  API --> CUPS[CUPS Adapter]
+  CUPS --> LP[lp/lpstat]
+  API --> Files[Local Files]
+  CUPS --> Printer[IPP/USB/LPR/9100 via CUPS]
+```
+
+MVP 使用模块化单体，HTTP、业务模型、文件存储和 CUPS 适配分层。CUPS 命令只存在于适配层，API 层不解析命令细节，后续可以替换为 IPP 原生客户端。
+
+## 后端目录
+
+```text
+cmd/server/
+  main.go       HTTP 路由、上传、任务提交、静态资源
+  cups.go       CUPS 发现和打印适配
+  store.go      任务持久化
+  static/       内嵌 Web 控制台
+internal/       后续拆分领域服务和基础设施
+```
+
+下一阶段会拆出 `internal/device`、`internal/print`、`internal/preview`、`internal/storage` 和 `internal/httpapi`，当前规模保持单体便于快速验证真实 CUPS 链路。
+
+## 前端目录
+
+```text
+cmd/server/static/
+  index.html    页面结构
+  style.css     响应式样式
+  app.js        API 调用和交互
+```
+
+正式前端迁移到 Vue 3 + TypeScript 后使用 `web/src/pages`、`web/src/components`、`web/src/api`，构建产物复制到 `cmd/server/static` 并由 Go embed 发布。
+
+## 设备能力模型
+
+```text
+Device {
+  id, name, displayName, kind, connection, uri, state,
+  color: unknown|true|false,
+  duplex: unknown|true|false,
+  paperSizes[], mediaTypes[], trays[], resolutions[],
+  scanSources[], tonerLevels[], capabilitiesUpdatedAt
+}
+```
+
+设备不确认的能力必须是 `unknown`，前端不能把未知当作支持。CUPS 的 PPD/IPP 属性会在完整打印阶段填充该模型。
+
+## 任务状态机
+
+```mermaid
+stateDiagram-v2
+  [*] --> uploaded
+  uploaded --> submitting
+  submitting --> submitted
+  submitting --> failed
+  submitted --> printing
+  printing --> completed
+  printing --> paused
+  printing --> cancelled
+  printing --> failed
+  paused --> printing
+  paused --> cancelled
+  failed --> submitting: retry
+```
+
+扫描任务：`created -> preparing -> scanning -> processing -> completed`，异常进入 `failed`，设备占用时可 `waiting` 后重试。
+
+## MVP API
+
+- `GET /api/v1/health`
+- `GET /api/v1/devices`
+- `POST /api/v1/files`
+- `GET /api/v1/print-jobs`
+- `POST /api/v1/print-jobs`
+
+完整版本统一使用 `/api/v1`、JSON 错误格式、鉴权中间件、大小限制和过期清理。
+
+## 数据库设计
+
+完整版本使用 SQLite：
+
+- `users(id, username, password_hash, role, created_at)`
+- `devices(id, kind, name, uri, capabilities_json, status, updated_at)`
+- `files(id, owner_id, path, original_name, content_type, size, expires_at)`
+- `print_jobs(id, file_id, device_id, options_json, cups_job_id, status, error, created_at, finished_at)`
+- `scan_jobs(id, device_id, options_json, output_path, status, error, created_at, finished_at)`
+- `audit_logs(id, actor_id, action, resource_type, resource_id, created_at)`
+
+当前低资源 MVP 用受限权限的 JSON 任务文件，避免在没有依赖管理和 CUPS 的环境里伪装成完整数据库能力。
+
+## MVP 开发顺序
+
+1. Go 服务和静态页面
+2. CUPS 队列发现
+3. 文件上传和临时文件权限
+4. 真实 `lp` 打印提交
+5. 任务状态和错误处理
+6. Docker 与 CUPS 集成
+7. Vue 3 前端迁移和 PDF 预览
+8. SQLite、鉴权、SSE
+9. Office、照片、证件、发票
+10. eSCL/SANE 扫描与复印
+
+## 兼容性风险
+
+- `lpstat` 和 `lp` 依赖系统 CUPS，容器需连接 CUPS socket 或运行 CUPS 服务
+- 双面、颜色、纸张等选项名称受 PPD/IPP 能力影响，不能只依赖通用参数
+- Raw 9100、LPD 和 IPP-S discovery 应统一由 CUPS 管理，直接探测容易误报
+- SANE/eSCL 设备需要权限、网络广播或对应驱动
+- ESP32 只能传输已处理的打印数据和上报状态，不能承担文档转换、OCR 或完整 CUPS

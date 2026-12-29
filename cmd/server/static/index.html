@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CUPS 打印控制台</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><p class="eyebrow">LOCAL PRINT HUB</p><h1>CUPS 打印控制台</h1></div>
+      <span id="health" class="status">检测中</span>
+    </header>
+    <section class="grid">
+      <article class="card upload-card">
+        <h2>打印文件</h2>
+        <p class="muted">当前 MVP 支持 PDF 和常见图片，文件先上传后提交打印。</p>
+        <label class="dropzone" for="file"><span>选择文件</span><small>最大 50 MB</small></label>
+        <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt">
+        <div id="file-info" class="file-info hidden"></div>
+        <label>打印机<select id="printer"><option value="">加载中…</option></select></label>
+        <div class="row"><label>份数<input id="copies" type="number" min="1" max="99" value="1"></label><label>颜色<select id="color"><option value="color">彩色</option><option value="monochrome">黑白</option></select></label></div>
+        <label>双面<select id="duplex"><option value="none">单面</option><option value="long-edge">双面（长边）</option><option value="short-edge">双面（短边）</option></select></label>
+        <button id="print" class="primary" disabled>上传并打印</button>
+        <p id="message" class="message"></p>
+      </article>
+      <article class="card">
+        <div class="card-heading"><h2>设备状态</h2><button id="refresh" class="ghost">刷新</button></div>
+        <div id="devices" class="device-list"></div>
+      </article>
+      <article class="card jobs-card">
+        <div class="card-heading"><h2>打印队列</h2><button id="jobs-refresh" class="ghost">刷新</button></div>
+        <div id="jobs" class="jobs"></div>
+      </article>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
