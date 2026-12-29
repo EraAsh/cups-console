@@ -73,6 +73,10 @@ func (c *CUPSClient) ListPrinters(parent context.Context) ([]Printer, error) {
 	defer cancel()
 	output, err := c.runner.Run(ctx, "lpstat", "-p", "-d", "-v")
 	if err != nil {
+		message := string(output)
+		if strings.Contains(message, "No destinations added") || strings.Contains(message, "no system default destination") {
+			return []Printer{}, nil
+		}
 		return nil, classifyCUPSError("查询打印机", output, err, ctx)
 	}
 	return parseLPStatOutput(string(output)), nil

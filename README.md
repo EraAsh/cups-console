@@ -80,4 +80,6 @@ curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/pri
 
 ## 限制
 
-当前机器未安装 CUPS CLI，也没有可连接的 Docker daemon，因此只能验证服务启动、Mock CUPS、健康接口、鉴权和错误路径。接入真实 CUPS 后再验证发现、参数映射、任务状态和控制操作。
+Docker Compose 使用单容器一体化模式：同一容器内运行 CUPS 和 cups-console，CUPS 配置、队列、spool 和控制台数据使用 named volume 持久化，不依赖宿主机 CUPS socket。容器内 cups-console 使用非 root 用户运行，CUPS daemon 由 entrypoint 以 root 启动。
+
+当前开发环境尚未完成 Docker daemon 上的最终构建和真实打印机验证。接入真实 CUPS 后再验证发现、参数映射、任务状态和控制操作。

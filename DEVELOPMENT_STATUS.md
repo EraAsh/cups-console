@@ -6,7 +6,7 @@
 
 ## 当前结论
 
-基础打印 MVP 已完成安全加固。本阶段的 CUPS 任务状态同步、任务控制、重启恢复、readyz 异常状态 Mock、前端控制按钮和自动刷新已经完成，并通过本地代码质量门禁。
+基础打印 MVP 已完成安全加固。本阶段的 CUPS 任务状态同步、任务控制、重启恢复、readyz 异常状态 Mock、前端控制按钮和自动刷新已经完成，并通过本地代码质量门禁。Docker 已改为同一容器内运行 CUPS 和 cups-console 的一体化模式，并已在服务器隔离容器中完成启动验证。
 
 当前没有真实 CUPS、Docker daemon 或打印机环境，因此真实打印和 Docker 部署仍标记为未验证。
 
@@ -146,10 +146,20 @@ Docker Compose 默认绑定本机：
 - 真实 cancel、pause、resume
 - 真实彩色、黑白、双面打印
 - Docker image 构建和 Compose 启动
-- Docker 非 root 用户访问宿主机 CUPS socket
+- 真实打印机和任务控制
 - Docker 容器内 readyz
 
-当前环境只有 Docker 客户端，没有可连接的 Docker daemon；系统也没有 `lpstat` 和 `lp`。
+服务器 Docker daemon 已确认存在。一体化镜像已在隔离容器中构建并启动；当前容器内没有真实打印机，因此真实打印仍未验证。
+
+服务器隔离验证结果：
+
+- 镜像构建：成功
+- 容器启动：成功
+- `GET /api/v1/health`：HTTP 200
+- `GET /api/v1/readyz`：HTTP 200，`{"status":"no_printers"}`
+- `GET /api/v1/devices`：HTTP 200，空设备列表
+- cups-console 子进程：`cupsconsole` 非 root 用户
+- CUPS：容器内可用
 
 真实 Linux + CUPS 验证：
 

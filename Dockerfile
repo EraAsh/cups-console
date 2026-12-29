@@ -7,17 +7,18 @@ RUN go build -trimpath -ldflags='-s -w' -o /out/cups-console ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends cups cups-client curl \
+    && apt-get install -y --no-install-recommends cups cups-client curl util-linux \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system cupsconsole \
     && useradd --system --gid cupsconsole --home-dir /app --create-home cupsconsole \
     && usermod -a -G lp cupsconsole \
-    && mkdir -p /data/uploads \
+    && mkdir -p /data/uploads /app \
     && chown -R cupsconsole:cupsconsole /data /app \
     && chmod 700 /data /data/uploads
 COPY --from=build --chown=cupsconsole:cupsconsole /out/cups-console /usr/local/bin/cups-console
+COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 WORKDIR /app
-USER cupsconsole
 EXPOSE 18767
 ENV CUPS_CONSOLE_ADDR=0.0.0.0:18767 CUPS_CONSOLE_DATA_DIR=/data
-ENTRYPOINT ["/usr/local/bin/cups-console"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
