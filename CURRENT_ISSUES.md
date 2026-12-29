@@ -8,7 +8,7 @@
 
 基础打印 MVP 的代码、Mock 测试、任务状态同步、任务控制、重启恢复、鉴权和安全加固已经完成。
 
-当前已经把 Docker 部署改成一体化模式：同一个容器内运行 CUPS 和 cups-console。服务器隔离容器已完成构建和启动验证。
+当前已经把 Docker 部署改成一体化模式：同一个容器内运行 CUPS 和 cups-console。服务器隔离容器和 NAS 上的 Brother MFC-7360 已完成真实打印验证。
 
 ## 二、当前已确认的问题
 
@@ -54,6 +54,8 @@
 - readyz HTTP 200，状态 `no_printers`
 - devices HTTP 200，空列表
 - cups-console 子进程使用 `cupsconsole` 非 root 用户
+- NAS Brother MFC-7360 已真实打印成功
+- 测试任务从 queued 变为 completed
 
 ### 3. 原来的 Docker 方案依赖宿主机 CUPS
 
@@ -90,7 +92,7 @@ M docker-compose.yml
 
 ## 四、当前还存在的风险
 
-### 1. 一体化容器已通过基础启动测试
+### 1. 一体化容器已通过基础启动和 USB 打印测试
 
 已经在服务器上创建隔离测试流程：
 
@@ -110,11 +112,15 @@ M docker-compose.yml
 - `/api/v1/health` 返回 200
 - `/api/v1/readyz` 返回 `no_printers`
 - `/api/v1/devices` 能连接容器内 CUPS
+- NAS USB 打印机 MFC-7360 已发现
+- `rastertobrlaser` 驱动已安装
+- TXT 测试任务已提交并完成
 
 仍待验证：
 
 - `/data` 和 CUPS volume 重启后的持久化
-- 真实打印机接入
+- 真实 IPP 打印机接入
+- 真实取消、暂停、继续操作
 
 ### 2. 非 root 用户与 CUPS 的权限边界还需要实测
 

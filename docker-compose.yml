@@ -2,14 +2,23 @@ services:
   cups-console:
     build: .
     image: cups-console:local
-    container_name: cups-console
+    container_name: cups
     restart: unless-stopped
     ports:
+      - "631:631"
       - "127.0.0.1:18767:18767"
     volumes:
-      - cups-console-data:/data
-      - cups-data:/etc/cups
-      - cups-spool:/var/spool/cups
+      - ./.data:/data
+      - ./.etc:/etc/cups
+      - ./.uploads:/uploads
+      - ./.drivers:/opt/cups-drivers/data
+      - /dev/bus/usb:/dev/bus/usb
+      - /run/udev:/run/udev:ro
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    device_cgroup_rules:
+      - 'c 189:* rmw'
+    security_opt:
+      - apparmor:unconfined
     environment:
       CUPS_CONSOLE_ADDR: 0.0.0.0:18767
       CUPS_CONSOLE_DATA_DIR: /data
@@ -19,7 +28,3 @@ services:
       timeout: 5s
       retries: 3
 
-volumes:
-  cups-console-data:
-  cups-data:
-  cups-spool:

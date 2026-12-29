@@ -7,7 +7,7 @@ RUN go build -trimpath -ldflags='-s -w' -o /out/cups-console ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends cups cups-client curl util-linux \
+    && apt-get install -y --no-install-recommends cups cups-client curl util-linux printer-driver-brlaser \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system cupsconsole \
     && useradd --system --gid cupsconsole --home-dir /app --create-home cupsconsole \

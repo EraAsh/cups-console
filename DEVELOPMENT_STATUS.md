@@ -8,7 +8,7 @@
 
 基础打印 MVP 已完成安全加固。本阶段的 CUPS 任务状态同步、任务控制、重启恢复、readyz 异常状态 Mock、前端控制按钮和自动刷新已经完成，并通过本地代码质量门禁。Docker 已改为同一容器内运行 CUPS 和 cups-console 的一体化模式，并已在服务器隔离容器中完成启动验证。
 
-当前没有真实 CUPS、Docker daemon 或打印机环境，因此真实打印和 Docker 部署仍标记为未验证。
+服务器一体化容器和 NAS 上的 Brother MFC-7360 已完成真实打印验证。
 
 以下模块继续暂停：扫描、OCR、身份证、照片、Office、OpenWrt、ESP32。
 
@@ -141,15 +141,15 @@ Docker Compose 默认绑定本机：
 ## 尚未真机验证
 
 - 真实 CUPS 服务和 socket
-- 真实 USB/IPP 打印机
-- 真实任务状态变化
+- 真实 USB 打印已验证；真实 IPP 打印机仍未验证
+- 真实 queued → completed 已验证
 - 真实 cancel、pause、resume
 - 真实彩色、黑白、双面打印
 - Docker image 构建和 Compose 启动
-- 真实打印机和任务控制
+- 真实取消、暂停、继续控制
 - Docker 容器内 readyz
 
-服务器 Docker daemon 已确认存在。一体化镜像已在隔离容器中构建并启动；当前容器内没有真实打印机，因此真实打印仍未验证。
+服务器 Docker daemon 已确认存在。一体化镜像已在隔离容器中构建并启动。NAS 上的 Brother MFC-7360 已接入并完成测试页打印。
 
 服务器隔离验证结果：
 
@@ -160,6 +160,18 @@ Docker Compose 默认绑定本机：
 - `GET /api/v1/devices`：HTTP 200，空设备列表
 - cups-console 子进程：`cupsconsole` 非 root 用户
 - CUPS：容器内可用
+
+NAS 真实验证：
+
+- 打印机：Brother MFC-7360
+- USB URI：`usb://Brother/MFC-7360?serial=000G01234567890`
+- 驱动：`rastertobrlaser` 已存在
+- 控制台 API：health HTTP 200、readyz HTTP 200、devices HTTP 200
+- 上传 TXT：成功
+- 提交任务：成功，CUPS Job ID `MFC-7360-1`
+- 最终状态：`completed`
+- NAS Brother MFC-7360：已发现并真实打印
+- 测试任务 `MFC-7360-1`：queued → completed
 
 真实 Linux + CUPS 验证：
 
