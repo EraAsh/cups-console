@@ -52,7 +52,7 @@ func main() {
 func loadConfig() Config {
 	addr := os.Getenv("CUPS_CONSOLE_ADDR")
 	if addr == "" {
-		addr = ":8080"
+		addr = ":18767"
 	}
 	dataDir := os.Getenv("CUPS_CONSOLE_DATA_DIR")
 	if dataDir == "" {
