@@ -1,6 +1,6 @@
 # cups-console 开发进度
 
-更新时间：2026-12-29
+更新时间：2026-12-29 22:30 CST
 仓库：https://github.com/EraAsh/cups-console
 
 ## 当前结论
@@ -68,7 +68,7 @@
 
 - 真实 USB 打印机：PDF/TXT 任务提交并 completed
 - 真实 CUPS IPP 查询：任务状态查询命中 `Get-Job-Attributes`，来源为 `ipp`
-- 真实 CUPS IPP：queued/printing/completed 状态链路已验证
+- 真实 CUPS IPP：任务提交后通过 IPP 读取到 queued/processing/completed 状态；本次短任务完成很快，日志最终确认 completed
 - 真实 CUPS 外部取消：hold + cancel 后显示 cancelled，来源为 `ipp`
 - 真实 CUPS 外部暂停/继续：hold 后 paused，release 后恢复并 completed，来源为 `ipp`
 - 容器重启：未完成 held 任务仍通过 IPP 恢复为 paused
