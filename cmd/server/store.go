@@ -24,41 +24,55 @@ type StoredFile struct {
 }
 
 type Job struct {
-	ID        string    `json:"id"`
-	CUPSJobID string    `json:"cups_job_id,omitempty"`
-	Filename  string    `json:"filename"`
-	Printer   string    `json:"printer"`
-	Status    string    `json:"status"`
-	Copies    int       `json:"copies"`
-	Error     string    `json:"error,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	FileID      string    `json:"file_id,omitempty"`
+	CUPSJobID   string    `json:"cups_job_id,omitempty"`
+	Filename    string    `json:"filename"`
+	Printer     string    `json:"printer"`
+	Status      string    `json:"status"`
+	Copies      int       `json:"copies"`
+	Error       string    `json:"error,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	SubmittedAt time.Time `json:"submitted_at,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
+
+const (
+	JobUploaded   = "uploaded"
+	JobSubmitting = "submitting"
+	JobQueued     = "queued"
+	JobPrinting   = "printing"
+	JobPaused     = "paused"
+	JobCompleted  = "completed"
+	JobCancelled  = "cancelled"
+	JobFailed     = "failed"
+	JobUnknown    = "unknown"
+)
 
 var errUploadTooLarge = errors.New("文件超过 50 MB 限制")
-var errInvalidFileID = errors.New("文件 ID 无效")
 
 func newID() (string, error) {
-	var bytes [16]byte
-	if _, err := rand.Read(bytes[:]); err != nil {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
 		return "", fmt.Errorf("生成随机 ID 失败：%w", err)
 	}
-	return hex.EncodeToString(bytes[:]), nil
+	return hex.EncodeToString(b[:]), nil
 }
-
 func validFileID(id string) bool {
 	if len(id) != 32 {
 		return false
 	}
-	for _, char := range id {
-		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) {
+	for _, c := range id {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
 			return false
 		}
 	}
 	return true
 }
+func validJobID(id string) bool { return validFileID(id) }
+func nowUTC() time.Time         { return time.Now().UTC() }
 
-func nowUTC() time.Time { return time.Now().UTC() }
-
+// JobStore is a small atomic JSON store used until SQLite is introduced.
 type JobStore struct {
 	path string
 	mu   sync.Mutex
@@ -66,64 +80,66 @@ type JobStore struct {
 }
 
 func NewJobStore(path string) (*JobStore, error) {
-	store := &JobStore{path: path, jobs: []Job{}}
+	s := &JobStore{path: path, jobs: []Job{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return store, nil
+		return s, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, &store.jobs); err != nil {
+	if err := json.Unmarshal(data, &s.jobs); err != nil {
 		return nil, fmt.Errorf("读取任务记录失败：%w", err)
 	}
-	return store, nil
+	return s, nil
 }
-
 func (s *JobStore) Add(job Job) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.jobs = append([]Job{job}, s.jobs...)
 	return s.persist()
 }
-
 func (s *JobStore) Update(job Job) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for index := range s.jobs {
-		if s.jobs[index].ID == job.ID {
-			s.jobs[index] = job
+	for i := range s.jobs {
+		if s.jobs[i].ID == job.ID {
+			s.jobs[i] = job
 			return s.persist()
 		}
 	}
 	return errors.New("任务不存在")
 }
-
 func (s *JobStore) Get(id string) (Job, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, job := range s.jobs {
-		if job.ID == id {
-			return job, true
+	for _, j := range s.jobs {
+		if j.ID == id {
+			return j, true
 		}
 	}
 	return Job{}, false
 }
-
 func (s *JobStore) List() []Job {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	result := make([]Job, len(s.jobs))
-	copy(result, s.jobs)
-	return result
+	out := make([]Job, len(s.jobs))
+	copy(out, s.jobs)
+	return out
 }
-
 func (s *JobStore) persist() error {
 	data, err := json.MarshalIndent(s.jobs, "", "  ")
 	if err != nil {
 		return err
 	}
 	return atomicWrite(s.path, data)
+}
+
+func terminalJob(status string) bool {
+	return status == JobCompleted || status == JobCancelled || status == JobFailed
+}
+func activeJob(status string) bool {
+	return status == JobQueued || status == JobPrinting || status == JobPaused || status == JobSubmitting || status == JobUnknown
 }
 
 type FileStore struct {
@@ -133,51 +149,47 @@ type FileStore struct {
 }
 
 func NewFileStore(path string) (*FileStore, error) {
-	store := &FileStore{path: path, files: map[string]StoredFile{}}
+	s := &FileStore{path: path, files: map[string]StoredFile{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return store, nil
+		return s, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, &store.files); err != nil {
+	if err := json.Unmarshal(data, &s.files); err != nil {
 		return nil, fmt.Errorf("读取文件索引失败：%w", err)
 	}
-	return store, nil
+	return s, nil
 }
-
 func (s *FileStore) Add(file StoredFile) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.files[file.ID] = file
 	return s.persist()
 }
-
 func (s *FileStore) Get(id string) (StoredFile, bool) {
 	if !validFileID(id) {
 		return StoredFile{}, false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, ok := s.files[id]
-	return file, ok
+	f, ok := s.files[id]
+	return f, ok
 }
-
 func (s *FileStore) Remove(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.files, id)
 	return s.persist()
 }
-
 func (s *FileStore) CleanupExpired(now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := false
-	for id, file := range s.files {
-		if !file.ExpiresAt.IsZero() && now.After(file.ExpiresAt) {
-			_ = os.Remove(file.Path)
+	for id, f := range s.files {
+		if !f.ExpiresAt.IsZero() && now.After(f.ExpiresAt) {
+			_ = os.Remove(f.Path)
 			delete(s.files, id)
 			changed = true
 		}
@@ -187,7 +199,6 @@ func (s *FileStore) CleanupExpired(now time.Time) error {
 	}
 	return nil
 }
-
 func (s *FileStore) persist() error {
 	data, err := json.MarshalIndent(s.files, "", "  ")
 	if err != nil {
@@ -200,33 +211,32 @@ func atomicWrite(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".atomic-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".atomic-*")
 	if err != nil {
 		return err
 	}
-	temporaryName := temporary.Name()
-	defer os.Remove(temporaryName)
-	if err := temporary.Chmod(0600); err != nil {
-		_ = temporary.Close()
+	name := f.Name()
+	defer os.Remove(name)
+	if err := f.Chmod(0600); err != nil {
+		f.Close()
 		return err
 	}
-	if _, err := temporary.Write(data); err != nil {
-		_ = temporary.Close()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
 		return err
 	}
-	if err := temporary.Close(); err != nil {
+	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(temporaryName, path)
+	return os.Rename(name, path)
 }
-
-func copyLimited(destination io.Writer, source io.Reader, limit int64) (int64, error) {
-	written, err := io.Copy(destination, io.LimitReader(source, limit+1))
+func copyLimited(dst io.Writer, src io.Reader, limit int64) (int64, error) {
+	n, err := io.Copy(dst, io.LimitReader(src, limit+1))
 	if err != nil {
-		return written, err
+		return n, err
 	}
-	if written > limit {
-		return written, errUploadTooLarge
+	if n > limit {
+		return n, errUploadTooLarge
 	}
-	return written, nil
+	return n, nil
 }

@@ -5,7 +5,7 @@ services:
     container_name: cups-console
     restart: unless-stopped
     ports:
-      - "18767:18767"
+      - "127.0.0.1:18767:18767"
     volumes:
       - cups-console-data:/data
       - /var/run/cups/cups.sock:/var/run/cups/cups.sock

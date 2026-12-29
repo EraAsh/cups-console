@@ -8,10 +8,16 @@ RUN go build -trimpath -ldflags='-s -w' -o /out/cups-console ./cmd/server
 FROM debian:bookworm-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends cups cups-client curl \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=build /out/cups-console /usr/local/bin/cups-console
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system cupsconsole \
+    && useradd --system --gid cupsconsole --home-dir /app --create-home cupsconsole \
+    && usermod -a -G lp cupsconsole \
+    && mkdir -p /data/uploads \
+    && chown -R cupsconsole:cupsconsole /data /app \
+    && chmod 700 /data /data/uploads
+COPY --from=build --chown=cupsconsole:cupsconsole /out/cups-console /usr/local/bin/cups-console
 WORKDIR /app
-RUN mkdir -p /data/uploads && chmod 700 /data /data/uploads
+USER cupsconsole
 EXPOSE 18767
 ENV CUPS_CONSOLE_ADDR=0.0.0.0:18767 CUPS_CONSOLE_DATA_DIR=/data
 ENTRYPOINT ["/usr/local/bin/cups-console"]

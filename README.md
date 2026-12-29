@@ -6,7 +6,7 @@
 
 默认只监听 `127.0.0.1:18767`。如果要从局域网访问，必须显式设置 `CUPS_CONSOLE_ADDR=0.0.0.0:18767`，并使用 `data/api-token` 中的 Token；不要直接暴露到公网。
 
-受保护的 API 使用 `Authorization: Bearer <token>` 或 `X-API-Token: <token>`。
+受保护的 API 使用 `Authorization: Bearer <token>` 或 `X-API-Token: <token>`。Token 默认保存在 `data/api-token`，前端暂时保存在浏览器 `localStorage`，多人共用浏览器时存在泄露风险，正式登录阶段会改为会话机制。
 
 已实现：
 
@@ -43,9 +43,11 @@ CUPS_CONSOLE_ADDR=:18767 CUPS_CONSOLE_DATA_DIR=./data make run
 
 ```bash
 curl http://127.0.0.1:18767/api/v1/health
-curl http://127.0.0.1:18767/api/v1/devices
-curl -F file=@example.pdf http://127.0.0.1:18767/api/v1/files
-curl http://127.0.0.1:18767/api/v1/print-jobs
+TOKEN=$(cat ./data/api-token)
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/readyz
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/devices
+curl -H "Authorization: Bearer $TOKEN" -F file=@example.pdf http://127.0.0.1:18767/api/v1/files
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs
 ```
 
 提交打印任务时使用上传返回的 `id`：
@@ -60,6 +62,16 @@ curl http://127.0.0.1:18767/api/v1/print-jobs
 }
 ```
 
+任务控制接口：
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>
+curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/cancel
+curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/pause
+curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/resume
+curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/retry
+```
+
 ## 目录
 
 - `cmd/server`：HTTP 服务、CUPS 适配和内嵌前端
@@ -68,4 +80,4 @@ curl http://127.0.0.1:18767/api/v1/print-jobs
 
 ## 限制
 
-当前机器未安装 CUPS CLI，因此只能验证服务启动、健康接口和“不伪造设备”的错误路径。接入真实打印机后再验证发现、参数映射和任务状态。
+当前机器未安装 CUPS CLI，也没有可连接的 Docker daemon，因此只能验证服务启动、Mock CUPS、健康接口、鉴权和错误路径。接入真实 CUPS 后再验证发现、参数映射、任务状态和控制操作。

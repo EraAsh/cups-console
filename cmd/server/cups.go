@@ -19,11 +19,9 @@ type Printer struct {
 	DeviceURI   string `json:"device_uri,omitempty"`
 	State       string `json:"state"`
 }
-
 type commandRunner interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
 }
-
 type execRunner struct{}
 
 func (execRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -32,29 +30,44 @@ func (execRunner) Run(ctx context.Context, name string, args ...string) ([]byte,
 	return command.CombinedOutput()
 }
 
+type CUPSJob struct {
+	ID      string
+	Printer string
+	Status  string
+	Raw     string
+}
 type CUPSClient struct {
-	runner    commandRunner
-	available func() bool
-	queryWait time.Duration
-	printWait time.Duration
+	runner               commandRunner
+	available            func() bool
+	queryWait, printWait time.Duration
 }
 
 func NewCUPSClient(queryWait, printWait time.Duration) *CUPSClient {
 	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait}
 }
-
 func detectCUPS() bool { _, err := exec.LookPath("lpstat"); return err == nil }
-
 func (c *CUPSClient) Available() bool {
 	if c.available != nil {
 		return c.available()
 	}
 	return detectCUPS()
 }
+func (c *CUPSClient) queryTimeout() time.Duration {
+	if c.queryWait <= 0 {
+		return 5 * time.Second
+	}
+	return c.queryWait
+}
+func (c *CUPSClient) printTimeout() time.Duration {
+	if c.printWait <= 0 {
+		return 30 * time.Second
+	}
+	return c.printWait
+}
 
 func (c *CUPSClient) ListPrinters(parent context.Context) ([]Printer, error) {
 	if !c.Available() {
-		return nil, errors.New("CUPS 未安装：找不到 lpstat")
+		return nil, errors.New("CUPS 客户端未安装：找不到 lpstat")
 	}
 	ctx, cancel := context.WithTimeout(parent, c.queryTimeout())
 	defer cancel()
@@ -65,18 +78,15 @@ func (c *CUPSClient) ListPrinters(parent context.Context) ([]Printer, error) {
 	return parseLPStatOutput(string(output)), nil
 }
 
-func (c *CUPSClient) queryTimeout() time.Duration {
-	if c.queryWait <= 0 {
-		return 5 * time.Second
+func (c *CUPSClient) Ready(parent context.Context) (string, error) {
+	printers, err := c.ListPrinters(parent)
+	if err != nil {
+		return "", err
 	}
-	return c.queryWait
-}
-
-func (c *CUPSClient) printTimeout() time.Duration {
-	if c.printWait <= 0 {
-		return 30 * time.Second
+	if len(printers) == 0 {
+		return "no_printers", nil
 	}
-	return c.printWait
+	return "ready", nil
 }
 
 func parseLPStatOutput(output string) []Printer {
@@ -131,7 +141,7 @@ var cupsJobPattern = regexp.MustCompile(`request id is ([^ ]+)`)
 
 func (c *CUPSClient) Print(parent context.Context, path string, request PrintRequest) (string, error) {
 	if !c.Available() {
-		return "", errors.New("CUPS 未安装：无法提交打印任务")
+		return "", errors.New("CUPS 客户端未安装：无法提交打印任务")
 	}
 	ctx, cancel := context.WithTimeout(parent, c.printTimeout())
 	defer cancel()
@@ -155,6 +165,80 @@ func (c *CUPSClient) Print(parent context.Context, path string, request PrintReq
 		return "", errors.New("CUPS 返回中没有任务 ID")
 	}
 	return match[1], nil
+}
+
+func (c *CUPSClient) QueryJob(parent context.Context, jobID, printer string) (CUPSJob, error) {
+	if !c.Available() {
+		return CUPSJob{}, errors.New("CUPS 客户端未安装：无法查询任务")
+	}
+	ctx, cancel := context.WithTimeout(parent, c.queryTimeout())
+	defer cancel()
+	activeOutput, err := c.runner.Run(ctx, "lpstat", "-W", "not-completed", "-o", printer)
+	if err != nil {
+		return CUPSJob{}, classifyCUPSError("查询未完成任务", activeOutput, err, ctx)
+	}
+	if job := findCUPSJob(string(activeOutput), jobID, printer); job.ID != "" {
+		return job, nil
+	}
+	completedOutput, err := c.runner.Run(ctx, "lpstat", "-W", "completed", "-o", printer)
+	if err != nil {
+		return CUPSJob{}, classifyCUPSError("查询已完成任务", completedOutput, err, ctx)
+	}
+	if job := findCUPSJob(string(completedOutput), jobID, printer); job.ID != "" {
+		job.Status = JobCompleted
+		return job, nil
+	}
+	return CUPSJob{ID: jobID, Printer: printer, Status: JobUnknown}, nil
+}
+
+func findCUPSJob(output, jobID, printer string) CUPSJob {
+	for _, raw := range strings.Split(output, "\n") {
+		fields := strings.Fields(raw)
+		if len(fields) == 0 {
+			continue
+		}
+		if fields[0] != jobID && !strings.HasSuffix(fields[0], "-"+jobID) {
+			continue
+		}
+		status := JobQueued
+		lower := strings.ToLower(raw)
+		if strings.Contains(lower, "printing") {
+			status = JobPrinting
+		}
+		if strings.Contains(lower, "paused") || strings.Contains(lower, "hold") {
+			status = JobPaused
+		}
+		if strings.Contains(lower, "cancel") {
+			status = JobCancelled
+		}
+		return CUPSJob{ID: jobID, Printer: printer, Status: status, Raw: raw}
+	}
+	return CUPSJob{}
+}
+
+func (c *CUPSClient) ControlJob(parent context.Context, action, jobID string) error {
+	if !c.Available() {
+		return errors.New("CUPS 客户端未安装：无法控制任务")
+	}
+	ctx, cancel := context.WithTimeout(parent, c.printTimeout())
+	defer cancel()
+	var name string
+	var args []string
+	switch action {
+	case "cancel":
+		name, args = "cancel", []string{jobID}
+	case "pause":
+		name, args = "lp", []string{"-i", jobID, "-H", "hold"}
+	case "resume":
+		name, args = "lp", []string{"-i", jobID, "-H", "release"}
+	default:
+		return errors.New("不支持的任务控制操作")
+	}
+	output, err := c.runner.Run(ctx, name, args...)
+	if err != nil {
+		return classifyCUPSError("控制打印任务", output, err, ctx)
+	}
+	return nil
 }
 
 func classifyCUPSError(action string, output []byte, err error, ctx context.Context) error {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -27,6 +29,7 @@ type Server struct {
 	jobs   *JobStore
 	files  *FileStore
 	cups   *CUPSClient
+	syncMu sync.Mutex
 }
 
 type Config struct {
@@ -36,6 +39,7 @@ type Config struct {
 	APIToken      string
 	CUPSQueryWait time.Duration
 	CUPSPrintWait time.Duration
+	SyncInterval  time.Duration
 }
 
 func main() {
@@ -66,6 +70,7 @@ func main() {
 	}
 	stopCleanup := make(chan struct{})
 	go server.cleanupLoop(stopCleanup)
+	go server.syncLoop(stopCleanup)
 	stopSignals := make(chan os.Signal, 1)
 	signal.Notify(stopSignals, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
@@ -118,7 +123,7 @@ func loadConfig() (Config, error) {
 	if token == "" {
 		return Config{}, errors.New("API Token 不能为空")
 	}
-	return Config{Addr: addr, DataDir: dataDir, MaxUpload: 50 << 20, APIToken: token, CUPSQueryWait: 5 * time.Second, CUPSPrintWait: 30 * time.Second}, nil
+	return Config{Addr: addr, DataDir: dataDir, MaxUpload: 50 << 20, APIToken: token, CUPSQueryWait: 5 * time.Second, CUPSPrintWait: 30 * time.Second, SyncInterval: 4 * time.Second}, nil
 }
 
 func (s *Server) routes() http.Handler {
@@ -141,6 +146,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.listJobs(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/print-jobs":
 		s.createJob(w, r)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/print-jobs/"):
+		s.getJob(w, r)
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/print-jobs/"):
+		s.controlJob(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -152,7 +161,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if token == "" {
 			token = r.Header.Get("X-API-Token")
 		}
-		if token != s.config.APIToken {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) != 1 {
 			writeError(w, http.StatusUnauthorized, errors.New("未授权：需要有效 API Token"))
 			return
 		}
@@ -180,10 +189,15 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 	if !s.cups.Available() {
-		writeError(w, http.StatusServiceUnavailable, errors.New("CUPS 不可用"))
+		writeError(w, http.StatusServiceUnavailable, errors.New("CUPS 客户端未安装：找不到 lpstat"))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	status, err := s.cups.Ready(r.Context())
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }
 
 func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
@@ -261,28 +275,139 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	job := Job{ID: jobID, Filename: file.Filename, Printer: request.Printer, Status: "submitting", CreatedAt: nowUTC(), Copies: request.Copies}
+	now := nowUTC()
+	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies}
 	if err := s.jobs.Add(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	cupsJobID, err := s.cups.Print(r.Context(), file.Path, request)
-	_ = os.Remove(file.Path)
-	_ = s.files.Remove(file.ID)
 	if err != nil {
-		job.Status = "failed"
+		job.Status = JobFailed
 		job.Error = err.Error()
+		job.UpdatedAt = nowUTC()
 		_ = s.jobs.Update(job)
 		writeError(w, http.StatusBadGateway, err)
 		return
 	}
-	job.Status = "queued"
+	job.Status = JobQueued
 	job.CUPSJobID = cupsJobID
+	job.UpdatedAt = nowUTC()
 	if err := s.jobs.Update(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"job": job})
+}
+
+func (s *Server) getJob(w http.ResponseWriter, r *http.Request) {
+	id, err := jobIDFromPath(r.URL.Path, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	job, ok := s.jobs.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, errors.New("任务不存在"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"job": job})
+}
+
+func (s *Server) controlJob(w http.ResponseWriter, r *http.Request) {
+	id, action, err := jobIDAndAction(r.URL.Path)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	job, ok := s.jobs.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, errors.New("任务不存在"))
+		return
+	}
+	if err := s.applyJobControl(r.Context(), &job, action); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"job": job})
+}
+
+func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) error {
+	if !validJobID(job.ID) {
+		return errors.New("任务 ID 无效")
+	}
+	if action == "retry" {
+		if job.Status == JobCompleted {
+			return errors.New("已完成任务不能重试")
+		}
+		if job.Status != JobFailed && job.Status != JobCancelled && job.Status != JobUnknown {
+			return errors.New("当前状态不允许重试")
+		}
+		file, ok := s.files.Get(job.FileID)
+		if !ok || !safeUploadPath(s.config.DataDir, file.Path) {
+			return errors.New("原文件已删除，无法重试")
+		}
+		job.Status = JobSubmitting
+		job.Error = ""
+		job.UpdatedAt = nowUTC()
+		cupsJobID, err := s.cups.Print(ctx, file.Path, PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies})
+		if err != nil {
+			job.Status = JobFailed
+			job.Error = err.Error()
+			job.UpdatedAt = nowUTC()
+			_ = s.jobs.Update(*job)
+			return err
+		}
+		job.CUPSJobID = cupsJobID
+		job.SubmittedAt = nowUTC()
+		job.Status = JobQueued
+		job.UpdatedAt = nowUTC()
+		return s.jobs.Update(*job)
+	}
+	if job.CUPSJobID == "" {
+		return errors.New("任务没有 CUPS Job ID")
+	}
+	allowed := map[string]bool{
+		"cancel": (job.Status == JobQueued || job.Status == JobPrinting || job.Status == JobPaused || job.Status == JobUnknown),
+		"pause":  (job.Status == JobQueued || job.Status == JobPrinting),
+		"resume": job.Status == JobPaused,
+	}
+	if !allowed[action] {
+		return errors.New("当前状态不允许此操作")
+	}
+	if err := s.cups.ControlJob(ctx, action, job.CUPSJobID); err != nil {
+		return err
+	}
+	if action == "cancel" {
+		job.Status = JobCancelled
+	}
+	if action == "pause" {
+		job.Status = JobPaused
+	}
+	if action == "resume" {
+		job.Status = JobQueued
+	}
+	job.UpdatedAt = nowUTC()
+	return s.jobs.Update(*job)
+}
+
+func jobIDFromPath(path, suffix string) (string, error) {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) != 4 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "print-jobs" || (suffix != "" && parts[3] != suffix) || !validJobID(parts[3]) {
+		return "", errors.New("任务 ID 无效")
+	}
+	return parts[3], nil
+}
+
+func jobIDAndAction(path string) (string, string, error) {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) != 5 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "print-jobs" || !validJobID(parts[3]) {
+		return "", "", errors.New("任务路径无效")
+	}
+	if parts[4] != "cancel" && parts[4] != "pause" && parts[4] != "resume" && parts[4] != "retry" {
+		return "", "", errors.New("不支持的任务操作")
+	}
+	return parts[3], parts[4], nil
 }
 
 func validatePrintRequest(request PrintRequest) error {
@@ -407,6 +532,60 @@ func (s *Server) cleanupLoop(stop <-chan struct{}) {
 			return
 		}
 	}
+}
+
+func (s *Server) syncLoop(stop <-chan struct{}) {
+	interval := s.config.SyncInterval
+	if interval <= 0 {
+		interval = 4 * time.Second
+	}
+	_ = s.syncJobs(context.Background())
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			_ = s.syncJobs(context.Background())
+		case <-stop:
+			return
+		}
+	}
+}
+
+func (s *Server) syncJobs(ctx context.Context) error {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	if !s.cups.Available() {
+		return errors.New("CUPS 不可用")
+	}
+	for _, job := range s.jobs.List() {
+		if !activeJob(job.Status) || job.CUPSJobID == "" {
+			continue
+		}
+		cupsJob, err := s.cups.QueryJob(ctx, job.CUPSJobID, job.Printer)
+		if err != nil {
+			job.Status = JobUnknown
+			job.Error = err.Error()
+			job.UpdatedAt = nowUTC()
+			_ = s.jobs.Update(job)
+			continue
+		}
+		if cupsJob.Status == JobUnknown {
+			if job.Status == JobCancelled {
+				continue
+			}
+			job.Status = JobUnknown
+			job.Error = "CUPS 中未找到任务，无法确认最终结果"
+		} else {
+			job.Status = cupsJob.Status
+			job.Error = ""
+		}
+		job.UpdatedAt = nowUTC()
+		if err := s.jobs.Update(job); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

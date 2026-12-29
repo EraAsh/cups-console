@@ -60,7 +60,10 @@ stateDiagram-v2
   uploaded --> submitting
   submitting --> submitted
   submitting --> failed
-  submitted --> printing
+  submitted --> queued
+  queued --> printing
+  queued --> paused
+  queued --> cancelled
   printing --> completed
   printing --> paused
   printing --> cancelled
@@ -69,6 +72,8 @@ stateDiagram-v2
   paused --> cancelled
   failed --> submitting: retry
 ```
+
+实现中的持久化状态为 `uploaded`、`submitting`、`queued`、`printing`、`paused`、`completed`、`cancelled`、`failed`、`unknown`。后台同步默认每 4 秒查询未完成任务和已完成任务；CUPS 中查不到任务时记录 `unknown`，不直接推断为 `completed`。
 
 扫描任务：`created -> preparing -> scanning -> processing -> completed`，异常进入 `failed`，设备占用时可 `waiting` 后重试。
 
@@ -79,6 +84,12 @@ stateDiagram-v2
 - `POST /api/v1/files`
 - `GET /api/v1/print-jobs`
 - `POST /api/v1/print-jobs`
+- `GET /api/v1/print-jobs/{id}`
+- `POST /api/v1/print-jobs/{id}/cancel`
+- `POST /api/v1/print-jobs/{id}/pause`
+- `POST /api/v1/print-jobs/{id}/resume`
+- `POST /api/v1/print-jobs/{id}/retry`
+- `GET /api/v1/readyz`
 
 完整版本统一使用 `/api/v1`、JSON 错误格式、鉴权中间件、大小限制和过期清理。
 
