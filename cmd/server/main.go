@@ -591,9 +591,14 @@ func (s *Server) syncJobs(ctx context.Context) error {
 			}
 			job.Status = JobUnknown
 			job.Error = "CUPS 中未找到任务，无法确认最终结果"
+		} else if terminalJob(job.Status) {
+			continue
 		} else {
 			job.Status = cupsJob.Status
 			job.Error = ""
+			if cupsJob.FallbackReason != "" {
+				job.Error = "IPP 查询失败，已回退 lpstat：" + cupsJob.FallbackReason
+			}
 		}
 		job.UpdatedAt = nowUTC()
 		if err := s.jobs.Update(job); err != nil {

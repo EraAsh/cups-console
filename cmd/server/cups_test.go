@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 	"time"
@@ -71,4 +73,76 @@ func (f fakeCommandRunner) Run(_ context.Context, name string, _ ...string) ([]b
 		return nil, f.err
 	}
 	return []byte(f.outputs[name]), nil
+}
+
+func TestIPPJobStateMapping(t *testing.T) {
+	for _, test := range []struct {
+		state   uint16
+		reasons []string
+		want    string
+	}{
+		{3, nil, JobQueued},
+		{4, nil, JobPaused},
+		{5, nil, JobPrinting},
+		{6, []string{"job-stopped"}, JobPaused},
+		{6, []string{"job-aborted"}, JobFailed},
+		{7, nil, JobCancelled},
+		{8, nil, JobFailed},
+		{9, nil, JobCompleted},
+	} {
+		if got := mapIPPJobState(test.state, test.reasons); got != test.want {
+			t.Fatalf("state=%d reasons=%v got=%q want=%q", test.state, test.reasons, got, test.want)
+		}
+	}
+}
+
+func TestIPPGetJobAttributesMock(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/ipp" {
+			t.Fatalf("unexpected request: %s %s %s", r.Method, r.URL, r.Header.Get("Content-Type"))
+		}
+		w.Header().Set("Content-Type", "application/ipp")
+		_, _ = w.Write(makeIPPResponse(9, []ippAttribute{
+			{name: "job-state", tag: ippTagEnum, value: uint32(7)},
+			{name: "job-state-reasons", tag: ippTagKeyword, value: "job-canceled-by-user"},
+			{name: "job-name", tag: ippTagName, value: "demo.pdf"},
+		}))
+	}))
+	defer server.Close()
+	client := &IPPClient{endpoint: server.URL, httpClient: server.Client()}
+	job, err := client.GetJobAttributes(context.Background(), "ipp://localhost/jobs/42", 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.State != JobCancelled || job.Name != "demo.pdf" {
+		t.Fatalf("job=%#v", job)
+	}
+}
+
+func TestIPPInvalidResponseAndTimeout(t *testing.T) {
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("bad")) }))
+	defer bad.Close()
+	if _, err := (&IPPClient{endpoint: bad.URL, httpClient: bad.Client()}).GetJobAttributes(context.Background(), "ipp://localhost/jobs/1", 1); err == nil {
+		t.Fatal("invalid IPP response accepted")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+	defer cancel()
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(50 * time.Millisecond) }))
+	defer slow.Close()
+	if _, err := (&IPPClient{endpoint: slow.URL, httpClient: slow.Client()}).GetJobAttributes(ctx, "ipp://localhost/jobs/1", 1); err == nil {
+		t.Fatal("IPP timeout not returned")
+	}
+}
+
+func TestParseIPPAttributeGroupsWithRepeatedNames(t *testing.T) {
+	attrs, err := parseIPPAttributes(makeIPPResponse(0, []ippAttribute{
+		{name: "job-state", tag: ippTagEnum, value: uint32(9)},
+		{name: "job-name", tag: ippTagName, value: "x"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := attrs["job-name"][0]; got != "x" {
+		t.Fatalf("job-name=%v", got)
+	}
 }

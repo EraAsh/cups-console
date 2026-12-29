@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -31,19 +33,24 @@ func (execRunner) Run(ctx context.Context, name string, args ...string) ([]byte,
 }
 
 type CUPSJob struct {
-	ID      string
-	Printer string
-	Status  string
-	Raw     string
+	ID             string
+	Printer        string
+	Status         string
+	Raw            string
+	IPP            *IPPJob
+	FallbackReason string
 }
 type CUPSClient struct {
 	runner               commandRunner
 	available            func() bool
 	queryWait, printWait time.Duration
+	ippEndpoint          string
+	httpClient           *http.Client
+	fallbackLogger       func(string, ...any)
 }
 
 func NewCUPSClient(queryWait, printWait time.Duration) *CUPSClient {
-	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait}
+	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait, ippEndpoint: "http://localhost:631/ipp/print", fallbackLogger: log.Printf}
 }
 func detectCUPS() bool { _, err := exec.LookPath("lpstat"); return err == nil }
 func (c *CUPSClient) Available() bool {
@@ -177,6 +184,39 @@ func (c *CUPSClient) QueryJob(parent context.Context, jobID, printer string) (CU
 	}
 	ctx, cancel := context.WithTimeout(parent, c.queryTimeout())
 	defer cancel()
+	if c.ippEndpoint != "" {
+		numericID := cupsNumericJobID(jobID)
+		if numericID > 0 {
+			ipp, ippErr := (&IPPClient{endpoint: c.ippEndpoint, httpClient: c.httpClient}).GetJobAttributes(ctx, fmt.Sprintf("ipp://localhost/jobs/%d", numericID), numericID)
+			if ippErr == nil {
+				return CUPSJob{ID: jobID, Printer: printer, Status: ipp.State, Raw: "IPP Get-Job-Attributes", IPP: &ipp}, nil
+			}
+			if c.fallbackLogger != nil {
+				c.fallbackLogger("IPP 查询失败，已回退 lpstat：%v", ippErr)
+			}
+			job, err := c.queryJobLPStat(ctx, jobID, printer)
+			if err == nil {
+				job.FallbackReason = ippErr.Error()
+			}
+			return job, err
+		}
+		if c.fallbackLogger != nil {
+			c.fallbackLogger("IPP 查询失败，已回退 lpstat：CUPS Job ID 无法解析为数字: %s", jobID)
+		}
+	}
+	return c.queryJobLPStat(ctx, jobID, printer)
+}
+
+func cupsNumericJobID(jobID string) int {
+	parts := strings.Split(jobID, "-")
+	if len(parts) == 0 {
+		return 0
+	}
+	n, _ := strconv.Atoi(parts[len(parts)-1])
+	return n
+}
+
+func (c *CUPSClient) queryJobLPStat(ctx context.Context, jobID, printer string) (CUPSJob, error) {
 	activeOutput, err := c.runner.Run(ctx, "lpstat", "-W", "not-completed", "-o", printer)
 	if err != nil {
 		return CUPSJob{}, classifyCUPSError("查询未完成任务", activeOutput, err, ctx)
