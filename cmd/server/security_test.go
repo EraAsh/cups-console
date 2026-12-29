@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -64,5 +65,21 @@ func TestFileStorePersistsAndCleansExpiredFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filePath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("file still exists: %v", err)
+	}
+}
+
+func TestComposeBindsUIPortsToLoopbackOnly(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "docker-compose.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{"127.0.0.1:631:631", "127.0.0.1:18767:18767"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("docker-compose.yml missing %q", want)
+		}
+	}
+	if strings.Contains(text, "\"/uploads") {
+		t.Fatal("unused /uploads mount remains")
 	}
 }

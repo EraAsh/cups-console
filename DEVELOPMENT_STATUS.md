@@ -5,53 +5,57 @@
 
 ## 当前结论
 
-基础打印 MVP 已完成安全加固、任务状态同步、任务控制 API、Docker 一体化容器和 USB 打印机验证。扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
+基础打印 MVP 已完成安全加固、任务状态同步、任务控制、Docker 一体化容器和真实 USB 打印机控制验证。扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
 
-## 已完成
+## 已实现
 
 ### 基础打印
 
 - Go 单体服务，前端静态资源嵌入
-- CUPS 队列发现
+- CUPS 队列发现、`lp` 提交、Job ID 解析
 - PDF、PNG、JPG、WEBP、BMP、TIFF、TXT 上传
 - 份数、颜色、双面参数校验
-- 真实 `lp` 提交和 CUPS Job ID 解析
-- 任务本地持久化
+- 任务持久化、后台状态同步、重启恢复
 
-### 任务状态
+### 任务与重试
 
-持久化状态：`uploaded`、`submitting`、`queued`、`printing`、`paused`、`completed`、`cancelled`、`failed`、`unknown`。
-
-任务保存份数、颜色、双面参数；旧任务加载时补安全默认值。取消、暂停、继续、重试 API 全部鉴权。重试复用原任务参数，已完成任务禁止重试。CUPS 文本区分 completed、cancelled、aborted，无法判断时保持 unknown，已取消状态不会被覆盖。
+- 状态：`uploaded`、`submitting`、`queued`、`printing`、`paused`、`completed`、`cancelled`、`failed`、`unknown`
+- 任务保存 `printer`、`copies`、`color`、`duplex`；旧 jobs.json 加载时补安全默认值
+- 重试复用原任务完整参数
+- CUPS 文本区分 completed / cancelled / aborted；无法确认保持 unknown
+- 用户取消后的 `cancelled` 不会被同步覆盖
+- 控制 API 全部鉴权
 
 ### 安全与部署
 
-- 默认只监听 `127.0.0.1:18767`
-- Compose 的 631 和 18767 默认绑定本机
+- 默认监听 `127.0.0.1:18767`，Compose 631 和 18767 均绑定 `127.0.0.1`
 - 删除无效 `/uploads` 挂载
-- 移除未使用的 udev、D-Bus 和 AppArmor 越权映射
-- 持久化控制台数据、CUPS 配置、CUPS spool 和驱动目录
-- entrypoint 监督 cupsd 与 cups-console，子进程退出时停止容器
-- healthcheck 同时检查控制台和 CUPS
-- 公开文档已改为通用部署描述，不含私人网络、目录或序列号
+- 移除 udev、D-Bus 和 `apparmor:unconfined`，真实 USB 打印仍正常
+- 持久化 `/data`、`/etc/cups`、`/var/spool/cups`、驱动目录
+- entrypoint 以 `cupsd -f` 前台启动并监督 cupsd 和 cups-console
+- healthcheck 同时检查控制台 health 和 CUPS 可响应
+- 公开文档已去除私人 IP、部署路径、容器路径、备份路径和序列号
 
-## 已实现 / Mock / 真机状态
+## 验证状态
 
-### 已实现
+### Mock 已验证（22 个 Go 测试）
 
-基础打印、任务状态、控制 API、重试参数保留、容器监督和持久化配置。
+任务生命周期、取消/暂停/继续、终态区分、取消状态保护、重试参数保留、旧 jobs.json 兼容、重启恢复、参数与路径安全、鉴权、上传安全、readyz 异常、Compose 默认端口只绑本机。
 
-### Mock 已验证
+### 真机已验证（脱敏）
 
-任务生命周期、终态区分、取消状态保护、重启恢复、参数校验、鉴权、上传安全、readyz 异常和重试参数保留。
+- 真实 USB 打印机：PDF/TXT 任务提交并 completed
+- 真实 pause：queued/printing → paused
+- 真实 resume：paused → queued 并继续打印
+- 真实 cancel：printing → cancelled，5 秒后仍为 cancelled
+- 真实 retry：生成新 CUPS 任务，保留 3 份、黑白、双面长边；CUPS 显示正在打印第 7 页
+- 容器重启：Token 哈希不变、队列保留、设备恢复、任务记录保留
+- 杀死容器内 cupsd：容器退出并自动重启（RestartCount 0→1），health 和设备查询恢复
+- 宿主机监听确认：631 和 18767 仅 `127.0.0.1`
 
-### 真机已验证
+### 尚未真机验证
 
-通用 USB 打印机环境已完成真实打印，任务状态从 queued 进入 completed。
-
-### 尚未验证
-
-真实 cancel、pause、resume、retry；真实双面；真实彩色；真实 IPP/IPPS；扫描；OCR；复印；多用户登录；SQLite；SSE/WebSocket。
+真实双面输出（打印机驱动未确认支持）、真实彩色输出、真实 IPP/IPPS 打印机、扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket。
 
 ## 质量门禁
 
@@ -63,6 +67,10 @@ go build -trimpath -o bin/cups-console ./cmd/server：通过
 node --check cmd/server/static/task-controls.js：通过
 ```
 
+## 公开历史说明
+
+公开 Git 历史中的早期提交仍包含已脱敏但这轮要求移除的私人部署信息（内网 IP、NAS 路径、设备序列号）。当前 HEAD 已清理；本轮未重写历史，是否使用 filter-repo 重写历史需维护者单独决定。
+
 ## 下一阶段
 
-先完成真实任务控制验证，再接入 IPP 查询、SQLite、正式登录和扫描模块。
+真实 IPP 网络打印机、IPP Get-Job-Attributes、SQLite、正式登录，再进入扫描和复印。
