@@ -26,6 +26,16 @@
 - 用户取消后的 `cancelled` 不会被同步覆盖
 - 控制 API 全部鉴权
 
+### IPP 原生任务状态（本次新增）
+
+- 新增 IPP `Get-Job-Attributes` 适配层，优先查询原生任务状态
+- 查询属性包括：`job-state`、`job-state-reasons`、`job-printer-uri`、`job-name`、`job-impressions-completed`、`time-at-creation`、`time-at-processing`、`time-at-completed`
+- IPP 状态映射：`pending → queued`、`pending-held → paused`、`processing → printing`、`processing-stopped → paused/cancelled/failed`、`canceled → cancelled`、`aborted → failed`、`completed → completed`
+- IPP 查询超时、连接失败或响应非法时回退现有 `lpstat` 逻辑
+- 回退原因写入日志和任务错误信息，避免把回退状态误认为原生 IPP 状态
+- 增加重复属性解析、全部状态映射、Mock IPP 响应、非法响应和超时测试
+- 本地终态任务仍受保护，不会被后台同步随意覆盖
+
 ### 安全与部署
 
 - 默认监听 `127.0.0.1:18767`，Compose 631 和 18767 均绑定 `127.0.0.1`
@@ -38,7 +48,7 @@
 
 ## 验证状态
 
-### Mock 已验证（22 个 Go 测试）
+### Mock 已验证（27 个 Go 测试）
 
 任务生命周期、取消/暂停/继续、终态区分、取消状态保护、重试参数保留、旧 jobs.json 兼容、重启恢复、参数与路径安全、鉴权、上传安全、readyz 异常、Compose 默认端口只绑本机。
 
@@ -55,7 +65,7 @@
 
 ### 尚未真机验证
 
-真实双面输出（打印机驱动未确认支持）、真实彩色输出、真实 IPP/IPPS 打印机、扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket。
+IPP Get-Job-Attributes 已通过 Mock 验证，但尚未在真实 IPP/IPPS 网络打印机上验证；当前 USB 打印机通过 CUPS 队列完成了真实提交和任务控制验证。真实双面输出（打印机驱动未确认支持）、真实彩色输出、扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket 仍未验证。
 
 ## 质量门禁
 
@@ -73,4 +83,4 @@ node --check cmd/server/static/task-controls.js：通过
 
 ## 下一阶段
 
-真实 IPP 网络打印机、IPP Get-Job-Attributes、SQLite、正式登录，再进入扫描和复印。
+打印机能力模型与 `GET /api/v1/printers/{name}/capabilities`，优先使用 IPP `Get-Printer-Attributes`，再做纸张系统和完整打印参数。
