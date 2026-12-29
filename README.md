@@ -22,22 +22,22 @@
 
 ```bash
 make run
-# 浏览器打开 http://127.0.0.1:8080
+# 浏览器打开 http://127.0.0.1:18767
 ```
 
 可配置：
 
 ```bash
-CUPS_CONSOLE_ADDR=:8080 CUPS_CONSOLE_DATA_DIR=./data make run
+CUPS_CONSOLE_ADDR=:18767 CUPS_CONSOLE_DATA_DIR=./data make run
 ```
 
 ## API
 
 ```bash
-curl http://127.0.0.1:8080/api/v1/health
-curl http://127.0.0.1:8080/api/v1/devices
-curl -F file=@example.pdf http://127.0.0.1:8080/api/v1/files
-curl http://127.0.0.1:8080/api/v1/print-jobs
+curl http://127.0.0.1:18767/api/v1/health
+curl http://127.0.0.1:18767/api/v1/devices
+curl -F file=@example.pdf http://127.0.0.1:18767/api/v1/files
+curl http://127.0.0.1:18767/api/v1/print-jobs
 ```
 
 提交打印任务时使用上传返回的 `id`：
