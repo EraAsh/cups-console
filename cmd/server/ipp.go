@@ -12,16 +12,21 @@ import (
 )
 
 const (
-	ippTagInteger  byte = 0x21
-	ippTagEnum     byte = 0x23
-	ippTagText     byte = 0x41
-	ippTagName     byte = 0x42
-	ippTagKeyword  byte = 0x44
-	ippTagURI      byte = 0x45
-	ippTagCharset  byte = 0x47
-	ippTagLanguage byte = 0x48
-	ippTagDateTime byte = 0x31
-	ippTagEnd      byte = 0x03
+	ippTagInteger       byte = 0x21
+	ippTagBoolean       byte = 0x22
+	ippTagEnum          byte = 0x23
+	ippTagText          byte = 0x41
+	ippTagName          byte = 0x42
+	ippTagKeyword       byte = 0x44
+	ippTagURI           byte = 0x45
+	ippTagCharset       byte = 0x47
+	ippTagLanguage      byte = 0x48
+	ippTagDateTime      byte = 0x31
+	ippTagResolution    byte = 0x32
+	ippTagRange         byte = 0x33
+	ippTagCollection    byte = 0x34
+	ippTagEndCollection byte = 0x37
+	ippTagEnd           byte = 0x03
 )
 
 type ippAttribute struct {
@@ -169,6 +174,26 @@ func ippValueBytes(attr ippAttribute) []byte {
 		out := make([]byte, 2)
 		binary.BigEndian.PutUint16(out, value)
 		return out
+	case bool:
+		if value {
+			return []byte{1}
+		}
+		return []byte{0}
+	case ippResolution:
+		out := make([]byte, 9)
+		binary.BigEndian.PutUint32(out[:4], uint32(value.X))
+		binary.BigEndian.PutUint32(out[4:8], uint32(value.Y))
+		if value.Unit == "dpcm" {
+			out[8] = 4
+		} else {
+			out[8] = 3
+		}
+		return out
+	case ippRange:
+		out := make([]byte, 8)
+		binary.BigEndian.PutUint32(out[:4], uint32(value.Min))
+		binary.BigEndian.PutUint32(out[4:8], uint32(value.Max))
+		return out
 	case int:
 		out := make([]byte, 4)
 		binary.BigEndian.PutUint32(out, uint32(value))
@@ -220,12 +245,19 @@ func parseIPPJobResponse(data []byte) (IPPJob, error) {
 }
 
 func parseIPPAttributes(data []byte) (map[string][]any, error) {
+	if len(data) > 1<<20 {
+		return nil, errors.New("IPP response exceeds 1 MiB")
+	}
 	attrs := make(map[string][]any)
 	var name string
+	collectionDepth := 0
 	for len(data) > 0 {
 		tag := data[0]
 		data = data[1:]
 		if tag == ippTagEnd {
+			if collectionDepth != 0 {
+				return nil, errors.New("IPP collection not closed")
+			}
 			return attrs, nil
 		}
 		if tag < 0x10 {
@@ -250,12 +282,27 @@ func parseIPPAttributes(data []byte) (map[string][]any, error) {
 		}
 		value := append([]byte(nil), data[:valueLen]...)
 		data = data[valueLen:]
+		if tag == ippTagEndCollection {
+			if collectionDepth == 0 {
+				return nil, errors.New("IPP unexpected end collection")
+			}
+			collectionDepth--
+			continue
+		}
+		if tag == ippTagCollection {
+			collectionDepth++
+			if collectionDepth > 8 {
+				return nil, errors.New("IPP collection nesting too deep")
+			}
+		}
 		attrs[name] = append(attrs[name], decodeIPPValue(tag, value))
 	}
 	return nil, errors.New("IPP response missing end tag")
 }
-
 func decodeIPPValue(tag byte, value []byte) any {
+	if tag == ippTagBoolean && len(value) == 1 {
+		return value[0] != 0
+	}
 	if tag == ippTagInteger && len(value) == 4 {
 		return int(int32(binary.BigEndian.Uint32(value)))
 	}
@@ -270,6 +317,19 @@ func decodeIPPValue(tag byte, value []byte) any {
 			offset = -offset
 		}
 		return time.Date(year, time.Month(value[2]), int(value[3]), int(value[4]), int(value[5]), int(value[6]), 0, time.FixedZone("IPP", offset))
+	}
+	if tag == ippTagResolution && len(value) == 9 {
+		unit := "dpi"
+		if value[8] == 4 {
+			unit = "dpcm"
+		}
+		return ippResolution{X: int(int32(binary.BigEndian.Uint32(value[:4]))), Y: int(int32(binary.BigEndian.Uint32(value[4:8]))), Unit: unit}
+	}
+	if tag == ippTagRange && len(value) == 8 {
+		return ippRange{Min: int(int32(binary.BigEndian.Uint32(value[:4]))), Max: int(int32(binary.BigEndian.Uint32(value[4:8])))}
+	}
+	if tag == ippTagCollection {
+		return value
 	}
 	return string(value)
 }

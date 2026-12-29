@@ -17,6 +17,10 @@
 - 份数、颜色、双面参数
 - CUPS Job ID 解析、后台同步和重启恢复
 - IPP `Get-Job-Attributes` 原生任务状态查询，失败回退 `lpstat` 并记录来源
+- IPP `Get-Printer-Attributes` 打印机能力接口，失败回退 `lpoptions` 并记录来源
+- 能力缓存默认 30 秒，支持 `?refresh=1` 手动刷新
+- 创建任务按能力拒绝不支持的颜色、双面方式和份数
+- 前端按能力限制颜色、双面和份数，并显示状态与能力来源
 - cancel、pause、resume、retry API
 - 重试保留份数、颜色、双面
 - 文件 ID 随机化、MIME 校验和过期清理
@@ -48,6 +52,8 @@ TOKEN=$(cat ./data/api-token)
 curl http://127.0.0.1:18767/api/v1/health
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/readyz
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/devices
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/printers/<printer-name>/capabilities
+curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:18767/api/v1/printers/<printer-name>/capabilities?refresh=1"
 curl -H "Authorization: Bearer $TOKEN" -F file=@example.pdf http://127.0.0.1:18767/api/v1/files
 curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/cancel
 ```

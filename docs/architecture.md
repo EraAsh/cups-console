@@ -81,6 +81,7 @@ stateDiagram-v2
 
 - `GET /api/v1/health`
 - `GET /api/v1/devices`
+- `GET /api/v1/printers/{name}/capabilities`
 - `POST /api/v1/files`
 - `GET /api/v1/print-jobs`
 - `POST /api/v1/print-jobs`
@@ -92,6 +93,14 @@ stateDiagram-v2
 - `GET /api/v1/readyz`
 
 完整版本统一使用 `/api/v1`、JSON 错误格式、鉴权中间件、大小限制和过期清理。
+
+## 打印机能力模型
+
+能力接口优先向 CUPS 的 `/printers/{name}` 资源发送 IPP `Get-Printer-Attributes`，请求使用一个 `printer-uri` 和重复的 `requested-attributes` 属性。IPP 失败时使用 `lpoptions -p {name} -l` 回退，响应的 `source` 分别为 `ipp`、`cups-cli-fallback` 或 `unknown`，不会把回退结果标成 IPP。
+
+能力中的未知值保持 `null`、`unknown` 或空数组。纸张保留 IPP 原始 media 名称，同时对已知标准纸张提供毫米尺寸。设备 URI 会移除查询参数。
+
+能力结果按打印机名称缓存最多 30 秒，`refresh=1` 强制刷新。创建任务时后端重新查询或使用短缓存校验颜色、双面模式和份数；未知能力采用保守策略，只允许默认黑白、单面和基础份数。
 
 ## 数据库设计
 

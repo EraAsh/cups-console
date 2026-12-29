@@ -1,6 +1,6 @@
 # cups-console 开发进度
 
-更新时间：2026-12-29 22:30 CST
+更新时间：2026-12-29 23:05 CST
 仓库：https://github.com/EraAsh/cups-console
 
 ## 当前结论
@@ -37,6 +37,16 @@
 - 本地终态任务仍受保护，不会被后台同步随意覆盖
 - 任务记录新增 `status_source`，可显示 `ipp` 或 `lpstat-fallback`
 
+### 打印机能力模型（本轮）
+
+- 新增鉴权接口 `GET /api/v1/printers/{name}/capabilities`
+- 优先使用 IPP `Get-Printer-Attributes`，失败回退 `lpoptions`
+- 返回 `source`、状态、颜色、双面、纸张、纸盒、分辨率、质量、份数、文档格式和耗材字段
+- IPP 失败原因保留在 `fallback_reason`，未知能力不伪造
+- 能力结果最多缓存 30 秒，支持 `?refresh=1` 强制刷新，并用互斥锁避免并发重复查询
+- 创建任务后端按能力拒绝不支持的颜色、双面方式和份数；未知能力只允许黑白单面基础打印
+- 前端选择打印机后自动加载能力，动态控制颜色、双面和份数，显示状态原因与能力来源
+
 ### IPP 真机验证
 
 - 在真实 CUPS 队列提交任务 `queued → completed`
@@ -60,7 +70,7 @@
 
 ## 验证状态
 
-### Mock 已验证（28 个 Go 测试）
+### Mock 已验证（现有 Go 测试通过）
 
 任务生命周期、取消/暂停/继续、终态区分、取消状态保护、重试参数保留、旧 jobs.json 兼容、重启恢复、参数与路径安全、鉴权、上传安全、readyz 异常、Compose 默认端口只绑本机、IPP 请求编码。
 
@@ -86,7 +96,8 @@
 - 真实双面输出（打印机驱动未确认支持）
 - 真实彩色输出
 - 扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket
-- 打印机能力模型和 `Get-Printer-Attributes`：尚未开始
+- 打印机能力模型在本地代码中已完成第一版，NAS 真实能力读取尚未验证
+- Brother MFC-7360 的脱敏能力明细尚未记录
 
 ## 质量门禁
 
@@ -96,6 +107,7 @@ go vet ./...：通过
 go test ./... -count=1：通过
 go build -trimpath -o bin/cups-console ./cmd/server：通过
 node --check cmd/server/static/task-controls.js：通过
+node --check cmd/server/static/app.js：通过
 ```
 
 ## 公开历史说明
@@ -104,4 +116,4 @@ node --check cmd/server/static/task-controls.js：通过
 
 ## 下一阶段
 
-IPP 真机验证已完成。下一阶段开发打印机能力模型与 `GET /api/v1/printers/{name}/capabilities`，优先使用 IPP `Get-Printer-Attributes`，再做纸张系统和完整打印参数。
+IPP 真机验证已完成。打印机能力模型已完成本地第一版，下一步是部署到真实 CUPS，记录 Brother MFC-7360 能力并验证前端和后端联动；纸张系统仍留在后续阶段。

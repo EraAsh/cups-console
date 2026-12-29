@@ -25,11 +25,18 @@ import (
 var staticFiles embed.FS
 
 type Server struct {
-	config Config
-	jobs   *JobStore
-	files  *FileStore
-	cups   *CUPSClient
-	syncMu sync.Mutex
+	config       Config
+	jobs         *JobStore
+	files        *FileStore
+	cups         *CUPSClient
+	syncMu       sync.Mutex
+	capMu        sync.Mutex
+	capabilities map[string]capabilityCacheEntry
+}
+
+type capabilityCacheEntry struct {
+	value     PrinterCapabilities
+	expiresAt time.Time
 }
 
 type Config struct {
@@ -58,7 +65,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	server := &Server{config: config, jobs: jobs, files: files, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait)}
+	server := &Server{config: config, jobs: jobs, files: files, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
 
 	httpServer := &http.Server{
 		Addr:              config.Addr,
@@ -140,6 +147,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/devices":
 		s.devices(w, r)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/printers/") && strings.HasSuffix(r.URL.Path, "/capabilities"):
+		s.printerCapabilities(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/files":
 		s.upload(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/print-jobs":
@@ -269,6 +278,16 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	}
 	if !printerExists(printers, request.Printer) {
 		writeError(w, http.StatusBadRequest, errors.New("打印机不存在"))
+		return
+	}
+	printer := findPrinter(printers, request.Printer)
+	capabilities, capErr := s.cachedCapabilities(r.Context(), printer, r.URL.Query().Get("refresh") == "1")
+	if capErr != nil && capabilities.Source == "unknown" {
+		writeError(w, http.StatusBadGateway, capErr)
+		return
+	}
+	if err := validateAgainstCapabilities(request, capabilities); err != nil {
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	jobID, err := newID()
@@ -433,12 +452,65 @@ func normalizePrintRequest(request PrintRequest) PrintRequest {
 		request.Copies = 1
 	}
 	if request.Color == "" {
-		request.Color = "color"
+		request.Color = "monochrome"
 	}
 	if request.Duplex == "" {
 		request.Duplex = "none"
 	}
 	return request
+}
+
+func findPrinter(printers []Printer, name string) Printer {
+	for _, printer := range printers {
+		if printer.Name == name {
+			return printer
+		}
+	}
+	return Printer{Name: name}
+}
+
+func validateAgainstCapabilities(request PrintRequest, cap PrinterCapabilities) error {
+	if request.Color == "color" && (cap.ColorSupported == nil || !*cap.ColorSupported) {
+		return errors.New("color 参数不受打印机支持：仅允许黑白打印")
+	}
+	if request.Duplex != "" && request.Duplex != "none" {
+		if cap.DuplexSupported == nil || !*cap.DuplexSupported {
+			return errors.New("duplex 参数不受打印机支持")
+		}
+		want := "two-sided-" + request.Duplex
+		found := false
+		for _, mode := range cap.DuplexModes {
+			if mode == want {
+				found = true
+			}
+		}
+		if !found {
+			return fmt.Errorf("duplex 参数 %s 不受打印机支持", request.Duplex)
+		}
+	}
+	if cap.MaxCopies > 0 && request.Copies > cap.MaxCopies {
+		return fmt.Errorf("copies 参数超过打印机上限 %d", cap.MaxCopies)
+	}
+	return nil
+}
+
+func (s *Server) cachedCapabilities(ctx context.Context, printer Printer, refresh bool) (PrinterCapabilities, error) {
+	if s.capabilities == nil {
+		s.capabilities = make(map[string]capabilityCacheEntry)
+	}
+	const ttl = 30 * time.Second
+	s.capMu.Lock()
+	defer s.capMu.Unlock()
+	if !refresh {
+		if entry, ok := s.capabilities[printer.Name]; ok && time.Now().Before(entry.expiresAt) {
+			return entry.value, nil
+		}
+	}
+	value, err := s.cups.GetPrinterCapabilities(ctx, printer)
+	if err == nil || value.Source == "cups-cli-fallback" {
+		s.capabilities[printer.Name] = capabilityCacheEntry{value: value, expiresAt: time.Now().Add(ttl)}
+	}
+	return value, err
 }
 
 func printerExists(printers []Printer, name string) bool {
