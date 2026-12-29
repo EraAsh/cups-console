@@ -19,6 +19,7 @@
         <label class="dropzone" for="file"><span>选择文件</span><small>最大 50 MB</small></label>
         <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt">
         <div id="file-info" class="file-info hidden"></div>
+        <label>API Token<input id="token" type="password" placeholder="填写 data/api-token 中的令牌"><button id="save-token" class="ghost" type="button">保存令牌</button></label>
         <label>打印机<select id="printer"><option value="">加载中…</option></select></label>
         <div class="row"><label>份数<input id="copies" type="number" min="1" max="99" value="1"></label><label>颜色<select id="color"><option value="color">彩色</option><option value="monochrome">黑白</option></select></label></div>
         <label>双面<select id="duplex"><option value="none">单面</option><option value="long-edge">双面（长边）</option><option value="short-edge">双面（短边）</option></select></label>

@@ -3,11 +3,14 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Printer struct {
@@ -18,26 +21,29 @@ type Printer struct {
 }
 
 type commandRunner interface {
-	Run(name string, args ...string) ([]byte, error)
+	Run(ctx context.Context, name string, args ...string) ([]byte, error)
 }
 
 type execRunner struct{}
 
-func (execRunner) Run(name string, args ...string) ([]byte, error) {
-	return exec.Command(name, args...).CombinedOutput()
+func (execRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	command := exec.CommandContext(ctx, name, args...)
+	command.Env = append(command.Environ(), "LC_ALL=C")
+	return command.CombinedOutput()
 }
 
 type CUPSClient struct {
 	runner    commandRunner
 	available func() bool
+	queryWait time.Duration
+	printWait time.Duration
 }
 
-func NewCUPSClient() *CUPSClient { return &CUPSClient{runner: execRunner{}, available: detectCUPS} }
-
-func detectCUPS() bool {
-	_, err := exec.LookPath("lpstat")
-	return err == nil
+func NewCUPSClient(queryWait, printWait time.Duration) *CUPSClient {
+	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait}
 }
+
+func detectCUPS() bool { _, err := exec.LookPath("lpstat"); return err == nil }
 
 func (c *CUPSClient) Available() bool {
 	if c.available != nil {
@@ -46,18 +52,31 @@ func (c *CUPSClient) Available() bool {
 	return detectCUPS()
 }
 
-func (c *CUPSClient) ListPrinters() ([]Printer, error) {
+func (c *CUPSClient) ListPrinters(parent context.Context) ([]Printer, error) {
 	if !c.Available() {
 		return nil, errors.New("CUPS 未安装：找不到 lpstat")
 	}
-	if c.runner == nil {
-		c.runner = execRunner{}
-	}
-	output, err := c.runner.Run("lpstat", "-p", "-d", "-v")
+	ctx, cancel := context.WithTimeout(parent, c.queryTimeout())
+	defer cancel()
+	output, err := c.runner.Run(ctx, "lpstat", "-p", "-d", "-v")
 	if err != nil {
-		return nil, fmt.Errorf("CUPS 查询失败：%s", cleanCommandError(output, err))
+		return nil, classifyCUPSError("查询打印机", output, err, ctx)
 	}
 	return parseLPStatOutput(string(output)), nil
+}
+
+func (c *CUPSClient) queryTimeout() time.Duration {
+	if c.queryWait <= 0 {
+		return 5 * time.Second
+	}
+	return c.queryWait
+}
+
+func (c *CUPSClient) printTimeout() time.Duration {
+	if c.printWait <= 0 {
+		return 30 * time.Second
+	}
+	return c.printWait
 }
 
 func parseLPStatOutput(output string) []Printer {
@@ -77,8 +96,10 @@ func parseLPStatOutput(output string) []Printer {
 			} else if strings.Contains(line, " disabled") {
 				state = "disabled"
 			}
+			if _, exists := printers[name]; !exists {
+				order = append(order, name)
+			}
 			printers[name] = &Printer{Name: name, DisplayName: name, State: state}
-			order = append(order, name)
 		}
 		if len(fields) >= 4 && fields[0] == "device" && fields[1] == "for" {
 			name := strings.TrimSuffix(fields[2], ":")
@@ -106,34 +127,46 @@ type PrintRequest struct {
 	Duplex  string `json:"duplex"`
 }
 
-func (c *CUPSClient) Print(path string, request PrintRequest) (string, error) {
+var cupsJobPattern = regexp.MustCompile(`request id is ([^ ]+)`)
+
+func (c *CUPSClient) Print(parent context.Context, path string, request PrintRequest) (string, error) {
 	if !c.Available() {
 		return "", errors.New("CUPS 未安装：无法提交打印任务")
 	}
-	if c.runner == nil {
-		c.runner = execRunner{}
-	}
+	ctx, cancel := context.WithTimeout(parent, c.printTimeout())
+	defer cancel()
 	args := []string{"-d", request.Printer, "-n", strconv.Itoa(request.Copies)}
 	if request.Color == "monochrome" {
 		args = append(args, "-o", "ColorModel=Gray")
 	}
 	if request.Duplex == "long-edge" {
 		args = append(args, "-o", "sides=two-sided-long-edge")
-	} else if request.Duplex == "short-edge" {
+	}
+	if request.Duplex == "short-edge" {
 		args = append(args, "-o", "sides=two-sided-short-edge")
 	}
 	args = append(args, path)
-	output, err := c.runner.Run("lp", args...)
+	output, err := c.runner.Run(ctx, "lp", args...)
 	if err != nil {
-		return "", fmt.Errorf("打印提交失败：%s", cleanCommandError(output, err))
+		return "", classifyCUPSError("提交打印", output, err, ctx)
 	}
-	return strings.TrimSpace(string(output)), nil
+	match := cupsJobPattern.FindStringSubmatch(string(output))
+	if len(match) != 2 {
+		return "", errors.New("CUPS 返回中没有任务 ID")
+	}
+	return match[1], nil
 }
 
-func cleanCommandError(output []byte, err error) string {
-	message := strings.TrimSpace(string(output))
-	if message == "" {
-		return err.Error()
+func classifyCUPSError(action string, output []byte, err error, ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%s超时：CUPS 或打印机无响应", action)
 	}
-	return message
+	message := strings.TrimSpace(string(output))
+	if len(message) > 500 {
+		message = message[:500]
+	}
+	if message == "" {
+		message = err.Error()
+	}
+	return fmt.Errorf("%s失败：%s", action, message)
 }

@@ -1,0 +1,22 @@
+services:
+  cups-console:
+    build: .
+    image: cups-console:local
+    container_name: cups-console
+    restart: unless-stopped
+    ports:
+      - "18767:18767"
+    volumes:
+      - cups-console-data:/data
+      - /var/run/cups/cups.sock:/var/run/cups/cups.sock
+    environment:
+      CUPS_CONSOLE_ADDR: 0.0.0.0:18767
+      CUPS_CONSOLE_DATA_DIR: /data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18767/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  cups-console-data:
