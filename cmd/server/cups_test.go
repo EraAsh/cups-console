@@ -44,6 +44,23 @@ func TestCUPSClientReturnsCommandFailure(t *testing.T) {
 	}
 }
 
+func TestFindCUPSJobDistinguishesTerminalStates(t *testing.T) {
+	for _, test := range []struct {
+		name, line, want string
+	}{
+		{"completed", "Office-77 user 1 completed", JobCompleted},
+		{"cancelled", "Office-77 user 1 cancelled", JobCancelled},
+		{"aborted", "Office-77 user 1 aborted", JobFailed},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := findCUPSJob(test.line, "Office-77", "Office")
+			if got.Status != test.want {
+				t.Fatalf("status=%q want=%q", got.Status, test.want)
+			}
+		})
+	}
+}
+
 type fakeCommandRunner struct {
 	outputs map[string]string
 	err     error

@@ -5,25 +5,23 @@ services:
     container_name: cups
     restart: unless-stopped
     ports:
-      - "631:631"
+      - "127.0.0.1:631:631"
       - "127.0.0.1:18767:18767"
     volumes:
       - ./.data:/data
       - ./.etc:/etc/cups
-      - ./.uploads:/uploads
+      - ./.spool:/var/spool/cups
       - ./.drivers:/opt/cups-drivers/data
+      # USB access is required for local USB printers. Restrict this mapping
+      # to the printer bus or device on production hosts when known.
       - /dev/bus/usb:/dev/bus/usb
-      - /run/udev:/run/udev:ro
-      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
     device_cgroup_rules:
       - 'c 189:* rmw'
-    security_opt:
-      - apparmor:unconfined
     environment:
       CUPS_CONSOLE_ADDR: 0.0.0.0:18767
       CUPS_CONSOLE_DATA_DIR: /data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18767/api/v1/health"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:18767/api/v1/health >/dev/null && lpstat -r >/dev/null 2>&1"]
       interval: 30s
       timeout: 5s
       retries: 3

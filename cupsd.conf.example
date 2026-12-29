@@ -1,0 +1,20 @@
+# Safe local default for the integrated image.
+# The console talks to CUPS over localhost inside the container.
+Listen localhost:631
+WebInterface No
+DefaultEncryption Never
+
+<Location />
+  Order deny,allow
+  Allow localhost
+</Location>
+<Location /admin>
+  Order deny,allow
+  Allow localhost
+</Location>
+<Location /admin/conf>
+  AuthType Default
+  Require user @SYSTEM
+  Order deny,allow
+  Allow localhost
+</Location>

@@ -189,7 +189,9 @@ func (c *CUPSClient) QueryJob(parent context.Context, jobID, printer string) (CU
 		return CUPSJob{}, classifyCUPSError("查询已完成任务", completedOutput, err, ctx)
 	}
 	if job := findCUPSJob(string(completedOutput), jobID, printer); job.ID != "" {
-		job.Status = JobCompleted
+		if job.Status == JobQueued || job.Status == JobPrinting || job.Status == JobPaused {
+			job.Status = JobCompleted
+		}
 		return job, nil
 	}
 	return CUPSJob{ID: jobID, Printer: printer, Status: JobUnknown}, nil
@@ -214,6 +216,12 @@ func findCUPSJob(output, jobID, printer string) CUPSJob {
 		}
 		if strings.Contains(lower, "cancel") {
 			status = JobCancelled
+		}
+		if strings.Contains(lower, "abort") || strings.Contains(lower, "failed") || strings.Contains(lower, "error") {
+			status = JobFailed
+		}
+		if strings.Contains(lower, "complete") {
+			status = JobCompleted
 		}
 		return CUPSJob{ID: jobID, Printer: printer, Status: status, Raw: raw}
 	}

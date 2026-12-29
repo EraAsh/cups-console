@@ -31,6 +31,8 @@ type Job struct {
 	Printer     string    `json:"printer"`
 	Status      string    `json:"status"`
 	Copies      int       `json:"copies"`
+	Color       string    `json:"color"`
+	Duplex      string    `json:"duplex"`
 	Error       string    `json:"error,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	SubmittedAt time.Time `json:"submitted_at,omitempty"`
@@ -91,6 +93,9 @@ func NewJobStore(path string) (*JobStore, error) {
 	if err := json.Unmarshal(data, &s.jobs); err != nil {
 		return nil, fmt.Errorf("读取任务记录失败：%w", err)
 	}
+	for i := range s.jobs {
+		s.jobs[i] = normalizeJob(s.jobs[i])
+	}
 	return s, nil
 }
 func (s *JobStore) Add(job Job) error {
@@ -140,6 +145,19 @@ func terminalJob(status string) bool {
 }
 func activeJob(status string) bool {
 	return status == JobQueued || status == JobPrinting || status == JobPaused || status == JobSubmitting || status == JobUnknown
+}
+
+func normalizeJob(job Job) Job {
+	if job.Copies < 1 {
+		job.Copies = 1
+	}
+	if job.Color == "" {
+		job.Color = "color"
+	}
+	if job.Duplex == "" {
+		job.Duplex = "none"
+	}
+	return job
 }
 
 type FileStore struct {

@@ -256,6 +256,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	request = normalizePrintRequest(request)
 	file, ok := s.files.Get(request.FileID)
 	if !ok || (!file.ExpiresAt.IsZero() && nowUTC().After(file.ExpiresAt)) || !safeUploadPath(s.config.DataDir, file.Path) {
 		writeError(w, http.StatusNotFound, errors.New("文件不存在或已过期"))
@@ -276,7 +277,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := nowUTC()
-	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies}
+	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies, Color: request.Color, Duplex: request.Duplex}
 	if err := s.jobs.Add(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -337,6 +338,7 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 		return errors.New("任务 ID 无效")
 	}
 	if action == "retry" {
+		*job = normalizeJob(*job)
 		if job.Status == JobCompleted {
 			return errors.New("已完成任务不能重试")
 		}
@@ -350,7 +352,7 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 		job.Status = JobSubmitting
 		job.Error = ""
 		job.UpdatedAt = nowUTC()
-		cupsJobID, err := s.cups.Print(ctx, file.Path, PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies})
+		cupsJobID, err := s.cups.Print(ctx, file.Path, PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies, Color: job.Color, Duplex: job.Duplex})
 		if err != nil {
 			job.Status = JobFailed
 			job.Error = err.Error()
@@ -424,6 +426,19 @@ func validatePrintRequest(request PrintRequest) error {
 		return errors.New("duplex 参数无效")
 	}
 	return nil
+}
+
+func normalizePrintRequest(request PrintRequest) PrintRequest {
+	if request.Copies < 1 {
+		request.Copies = 1
+	}
+	if request.Color == "" {
+		request.Color = "color"
+	}
+	if request.Duplex == "" {
+		request.Duplex = "none"
+	}
+	return request
 }
 
 func printerExists(printers []Printer, name string) bool {

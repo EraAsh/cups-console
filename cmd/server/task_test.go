@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,9 +16,13 @@ type sequenceRunner struct {
 	outputs map[string][]string
 	calls   map[string]int
 	err     error
+	args    map[string][]string
 }
 
-func (r *sequenceRunner) Run(_ context.Context, name string, _ ...string) ([]byte, error) {
+func (r *sequenceRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	if r.args != nil {
+		r.args[name] = append([]string(nil), args...)
+	}
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -172,5 +177,35 @@ func TestJobStoreRestoresUnfinishedTask(t *testing.T) {
 	restored, ok := second.Get(job.ID)
 	if !ok || restored.Status != JobPrinting {
 		t.Fatalf("restored=%#v ok=%v", restored, ok)
+	}
+}
+
+func TestRetryPreservesPrintOptions(t *testing.T) {
+	runner := &sequenceRunner{calls: map[string]int{}, outputs: map[string][]string{"lp": {"request id is Office-88 (1 file(s))\n"}}, args: map[string][]string{}}
+	server, jobs, files := testServerWithRunner(t, runner, true)
+	uploads := filepath.Join(server.config.DataDir, "uploads")
+	if err := os.MkdirAll(uploads, 0700); err != nil {
+		t.Fatal(err)
+	}
+	filePath := filepath.Join(uploads, "0123456789abcdef0123456789abcdef.txt")
+	if err := os.WriteFile(filePath, []byte("test\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	file := StoredFile{ID: "0123456789abcdef0123456789abcdef", Path: filePath, Filename: "test.txt"}
+	if err := files.Add(file); err != nil {
+		t.Fatal(err)
+	}
+	job := Job{ID: "abcdef0123456789abcdef0123456789", FileID: file.ID, CUPSJobID: "Office-77", Printer: "Office", Status: JobFailed, Copies: 3, Color: "monochrome", Duplex: "long-edge"}
+	if err := jobs.Add(job); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.applyJobControl(context.Background(), &job, "retry"); err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Join(runner.args["lp"], " ")
+	for _, want := range []string{"-n 3", "ColorModel=Gray", "sides=two-sided-long-edge"} {
+		if !strings.Contains(args, want) {
+			t.Fatalf("lp args %q missing %q", args, want)
+		}
 	}
 }

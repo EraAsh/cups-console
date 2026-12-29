@@ -1,16 +1,20 @@
-GO ?= /opt/data/tools/go/bin/go
+GO ?= go
+BIN ?= bin/cups-console
+ADDR ?= 127.0.0.1:18767
 
-.PHONY: run build fmt test
+.PHONY: run test fmt vet build
 
 run:
-	$(GO) run ./cmd/server
-
-build:
-	mkdir -p bin
-	$(GO) build -trimpath -ldflags='-s -w' -o bin/cups-console ./cmd/server
-
-fmt:
-	$(GO) fmt ./...
+	CUPS_CONSOLE_ADDR=$(ADDR) go run ./cmd/server
 
 test:
-	$(GO) test ./...
+	go test ./... -count=1
+
+fmt:
+	gofmt -w cmd/server/*.go
+
+vet:
+	go vet ./...
+
+build:
+	go build -trimpath -o $(BIN) ./cmd/server
