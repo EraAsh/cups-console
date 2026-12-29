@@ -24,19 +24,20 @@ type StoredFile struct {
 }
 
 type Job struct {
-	ID          string    `json:"id"`
-	FileID      string    `json:"file_id,omitempty"`
-	CUPSJobID   string    `json:"cups_job_id,omitempty"`
-	Filename    string    `json:"filename"`
-	Printer     string    `json:"printer"`
-	Status      string    `json:"status"`
-	Copies      int       `json:"copies"`
-	Color       string    `json:"color"`
-	Duplex      string    `json:"duplex"`
-	Error       string    `json:"error,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	SubmittedAt time.Time `json:"submitted_at,omitempty"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           string    `json:"id"`
+	FileID       string    `json:"file_id,omitempty"`
+	CUPSJobID    string    `json:"cups_job_id,omitempty"`
+	Filename     string    `json:"filename"`
+	Printer      string    `json:"printer"`
+	Status       string    `json:"status"`
+	StatusSource string    `json:"status_source,omitempty"`
+	Copies       int       `json:"copies"`
+	Color        string    `json:"color"`
+	Duplex       string    `json:"duplex"`
+	Error        string    `json:"error,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	SubmittedAt  time.Time `json:"submitted_at,omitempty"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 const (

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -145,4 +148,71 @@ func TestParseIPPAttributeGroupsWithRepeatedNames(t *testing.T) {
 	if got := attrs["job-name"][0]; got != "x" {
 		t.Fatalf("job-name=%v", got)
 	}
+}
+
+func TestIPPRequestUsesJobsURIAndZeroLengthRepeatedAttributeNames(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/jobs" {
+			t.Fatalf("path=%s", r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(body, []byte("job-id")) {
+			t.Fatal("job-id must not be sent with job-uri")
+		}
+		if !hasZeroLengthRepeatedAttribute(body, "requested-attributes") {
+			t.Fatal("requested-attributes are not encoded with zero-length repeated names")
+		}
+		w.Header().Set("Content-Type", "application/ipp")
+		_, _ = w.Write(makeIPPResponse(0, []ippAttribute{{name: "job-state", tag: ippTagEnum, value: uint32(9)}}))
+	}))
+	defer server.Close()
+	_, err := (&IPPClient{endpoint: server.URL + "/jobs", httpClient: server.Client()}).GetJobAttributes(context.Background(), "ipp://localhost/jobs/42", 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func hasZeroLengthRepeatedAttribute(data []byte, wanted string) bool {
+	attrs, err := parseIPPWireAttributes(data[9:])
+	if err != nil {
+		return false
+	}
+	return attrs[wanted] >= 2
+}
+
+func parseIPPWireAttributes(data []byte) (map[string]int, error) {
+	counts := map[string]int{}
+	var name string
+	for len(data) > 0 {
+		tag := data[0]
+		data = data[1:]
+		if tag == ippTagEnd {
+			return counts, nil
+		}
+		if len(data) < 2 {
+			return nil, errors.New("missing name length")
+		}
+		nameLen := int(binary.BigEndian.Uint16(data[:2]))
+		data = data[2:]
+		if len(data) < nameLen+2 {
+			return nil, errors.New("truncated attribute")
+		}
+		if nameLen > 0 {
+			name = string(data[:nameLen])
+		}
+		data = data[nameLen:]
+		valueLen := int(binary.BigEndian.Uint16(data[:2]))
+		data = data[2:]
+		if len(data) < valueLen {
+			return nil, errors.New("truncated value")
+		}
+		data = data[valueLen:]
+		if tag >= 0x10 {
+			counts[name]++
+		}
+	}
+	return nil, errors.New("missing end tag")
 }

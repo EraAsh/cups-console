@@ -36,6 +36,7 @@ type CUPSJob struct {
 	ID             string
 	Printer        string
 	Status         string
+	Source         string
 	Raw            string
 	IPP            *IPPJob
 	FallbackReason string
@@ -50,7 +51,7 @@ type CUPSClient struct {
 }
 
 func NewCUPSClient(queryWait, printWait time.Duration) *CUPSClient {
-	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait, ippEndpoint: "http://localhost:631/ipp/print", fallbackLogger: log.Printf}
+	return &CUPSClient{runner: execRunner{}, available: detectCUPS, queryWait: queryWait, printWait: printWait, ippEndpoint: "http://localhost:631/jobs", fallbackLogger: log.Printf}
 }
 func detectCUPS() bool { _, err := exec.LookPath("lpstat"); return err == nil }
 func (c *CUPSClient) Available() bool {
@@ -189,12 +190,16 @@ func (c *CUPSClient) QueryJob(parent context.Context, jobID, printer string) (CU
 		if numericID > 0 {
 			ipp, ippErr := (&IPPClient{endpoint: c.ippEndpoint, httpClient: c.httpClient}).GetJobAttributes(ctx, fmt.Sprintf("ipp://localhost/jobs/%d", numericID), numericID)
 			if ippErr == nil {
-				return CUPSJob{ID: jobID, Printer: printer, Status: ipp.State, Raw: "IPP Get-Job-Attributes", IPP: &ipp}, nil
+				if c.fallbackLogger != nil {
+					c.fallbackLogger("IPP Get-Job-Attributes 成功：job=%s state=%s", jobID, ipp.State)
+				}
+				return CUPSJob{ID: jobID, Printer: printer, Status: ipp.State, Source: "ipp", Raw: "IPP Get-Job-Attributes", IPP: &ipp}, nil
 			}
 			if c.fallbackLogger != nil {
 				c.fallbackLogger("IPP 查询失败，已回退 lpstat：%v", ippErr)
 			}
 			job, err := c.queryJobLPStat(ctx, jobID, printer)
+			job.Source = "lpstat-fallback"
 			if err == nil {
 				job.FallbackReason = ippErr.Error()
 			}
@@ -204,7 +209,9 @@ func (c *CUPSClient) QueryJob(parent context.Context, jobID, printer string) (CU
 			c.fallbackLogger("IPP 查询失败，已回退 lpstat：CUPS Job ID 无法解析为数字: %s", jobID)
 		}
 	}
-	return c.queryJobLPStat(ctx, jobID, printer)
+	job, err := c.queryJobLPStat(ctx, jobID, printer)
+	job.Source = "lpstat-fallback"
+	return job, err
 }
 
 func cupsNumericJobID(jobID string) int {

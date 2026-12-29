@@ -581,6 +581,7 @@ func (s *Server) syncJobs(ctx context.Context) error {
 		if err != nil {
 			job.Status = JobUnknown
 			job.Error = err.Error()
+			job.StatusSource = "lpstat-fallback"
 			job.UpdatedAt = nowUTC()
 			_ = s.jobs.Update(job)
 			continue
@@ -596,6 +597,7 @@ func (s *Server) syncJobs(ctx context.Context) error {
 		} else {
 			job.Status = cupsJob.Status
 			job.Error = ""
+			job.StatusSource = cupsJob.Source
 			if cupsJob.FallbackReason != "" {
 				job.Error = "IPP 查询失败，已回退 lpstat：" + cupsJob.FallbackReason
 			}

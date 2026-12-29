@@ -16,6 +16,7 @@
 - PDF、PNG、JPG、WEBP、BMP、TIFF、TXT 上传
 - 份数、颜色、双面参数
 - CUPS Job ID 解析、后台同步和重启恢复
+- IPP `Get-Job-Attributes` 原生任务状态查询，失败回退 `lpstat` 并记录来源
 - cancel、pause、resume、retry API
 - 重试保留份数、颜色、双面
 - 文件 ID 随机化、MIME 校验和过期清理

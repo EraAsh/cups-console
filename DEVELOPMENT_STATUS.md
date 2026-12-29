@@ -35,6 +35,18 @@
 - 回退原因写入日志和任务错误信息，避免把回退状态误认为原生 IPP 状态
 - 增加重复属性解析、全部状态映射、Mock IPP 响应、非法响应和超时测试
 - 本地终态任务仍受保护，不会被后台同步随意覆盖
+- 任务记录新增 `status_source`，可显示 `ipp` 或 `lpstat-fallback`
+
+### IPP 真机验证
+
+- 在真实 CUPS 队列提交任务 `queued → completed`
+- CUPS access log 确认收到 `Get-Job-Attributes ipp://localhost/jobs/{id}`
+- 控制台日志确认 `IPP Get-Job-Attributes 成功`
+- 未出现 `IPP 查询失败，已回退 lpstat`
+- 真实外部 `hold + cancel` 后，任务显示 `cancelled`，来源为 `ipp`
+- 真实外部 `hold` 后重启容器，任务保持 `paused`，来源为 `ipp`
+- 外部 `release` 后任务继续并完成，来源仍为 `ipp`
+- IPP 请求改用 `/jobs` 端点，只传 `job-uri`；重复 `requested-attributes` 按零长度属性名编码
 
 ### 安全与部署
 
@@ -48,13 +60,18 @@
 
 ## 验证状态
 
-### Mock 已验证（27 个 Go 测试）
+### Mock 已验证（28 个 Go 测试）
 
-任务生命周期、取消/暂停/继续、终态区分、取消状态保护、重试参数保留、旧 jobs.json 兼容、重启恢复、参数与路径安全、鉴权、上传安全、readyz 异常、Compose 默认端口只绑本机。
+任务生命周期、取消/暂停/继续、终态区分、取消状态保护、重试参数保留、旧 jobs.json 兼容、重启恢复、参数与路径安全、鉴权、上传安全、readyz 异常、Compose 默认端口只绑本机、IPP 请求编码。
 
 ### 真机已验证（脱敏）
 
 - 真实 USB 打印机：PDF/TXT 任务提交并 completed
+- 真实 CUPS IPP 查询：任务状态查询命中 `Get-Job-Attributes`，来源为 `ipp`
+- 真实 CUPS IPP：queued/printing/completed 状态链路已验证
+- 真实 CUPS 外部取消：hold + cancel 后显示 cancelled，来源为 `ipp`
+- 真实 CUPS 外部暂停/继续：hold 后 paused，release 后恢复并 completed，来源为 `ipp`
+- 容器重启：未完成 held 任务仍通过 IPP 恢复为 paused
 - 真实 pause：queued/printing → paused
 - 真实 resume：paused → queued 并继续打印
 - 真实 cancel：printing → cancelled，5 秒后仍为 cancelled
@@ -65,7 +82,11 @@
 
 ### 尚未真机验证
 
-IPP Get-Job-Attributes 已通过 Mock 验证，但尚未在真实 IPP/IPPS 网络打印机上验证；当前 USB 打印机通过 CUPS 队列完成了真实提交和任务控制验证。真实双面输出（打印机驱动未确认支持）、真实彩色输出、扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket 仍未验证。
+- 独立 IPP/IPPS 网络打印机：尚未提供设备，未验证
+- 真实双面输出（打印机驱动未确认支持）
+- 真实彩色输出
+- 扫描、OCR、复印、多用户登录、SQLite、SSE/WebSocket
+- 打印机能力模型和 `Get-Printer-Attributes`：尚未开始
 
 ## 质量门禁
 
@@ -83,4 +104,4 @@ node --check cmd/server/static/task-controls.js：通过
 
 ## 下一阶段
 
-打印机能力模型与 `GET /api/v1/printers/{name}/capabilities`，优先使用 IPP `Get-Printer-Attributes`，再做纸张系统和完整打印参数。
+IPP 真机验证已完成。下一阶段开发打印机能力模型与 `GET /api/v1/printers/{name}/capabilities`，优先使用 IPP `Get-Printer-Attributes`，再做纸张系统和完整打印参数。

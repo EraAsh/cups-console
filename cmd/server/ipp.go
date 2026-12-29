@@ -84,7 +84,6 @@ func (c *IPPClient) GetJobAttributes(ctx context.Context, jobURI string, jobID i
 		{name: "attributes-charset", tag: ippTagCharset, value: "utf-8"},
 		{name: "attributes-natural-language", tag: ippTagLanguage, value: "en"},
 		{name: "job-uri", tag: ippTagURI, value: jobURI},
-		{name: "job-id", tag: ippTagInteger, value: uint32(jobID)},
 		{name: "requested-attributes", tag: ippTagKeyword, value: "job-state"},
 		{name: "requested-attributes", tag: ippTagKeyword, value: "job-state-reasons"},
 		{name: "requested-attributes", tag: ippTagKeyword, value: "job-printer-uri"},
@@ -124,8 +123,11 @@ func makeIPPRequest(operation uint16, requestID uint32, attrs []ippAttribute) []
 	_ = binary.Write(&b, binary.BigEndian, operation)
 	_ = binary.Write(&b, binary.BigEndian, requestID)
 	b.WriteByte(0x01)
+	previousName := ""
 	for _, attr := range attrs {
-		writeIPPAttribute(&b, attr, true)
+		withName := attr.name != previousName
+		writeIPPAttribute(&b, attr, withName)
+		previousName = attr.name
 	}
 	b.WriteByte(ippTagEnd)
 	return b.Bytes()
