@@ -38,6 +38,16 @@
 - 真实 cancel、pause、resume、retry 已在 USB 打印机上验证
 - 容器重启后 Token、队列、任务记录保持
 
+## 权限复核（2026-12-30 13:40 CST 实测）
+
+逐项从 compose 去掉并在正式环境重建验证（每步：容器 running、restarts=0、`lpstat -r` 正常、队列 `MFC-7360` idle、`/dev/bus/usb/001/002` 可见、health ok、capabilities `source=ipp`）：
+
+1. 去掉 `apparmor:unconfined` → 全部通过
+2. 再去掉 `/run/udev:/run/udev:ro` → 全部通过
+3. 再去掉 `/run/dbus/system_bus_socket` → 全部通过
+
+结论：本项目镜像（Debian slim + 自编译 cupsd + brlaser）在当前 NAS 上不需要这三项宽松权限，compose 已全部移除。风险提示：移除后本轮只做了只读验证，没有再做真机打印；若后续出现 USB 访问异常导致真实打印失败，优先恢复 `apparmor:unconfined` 与 `/run/udev`，最后才考虑 D-Bus socket。
+
 ## 仍存在风险
 
 0. ~~份数上限不一致~~ 已修复：产品上限固定 99，能力接口同时返回 `device_max_copies`（设备原始值，如 9999）和 `effective_max_copies`（两者较小值，如 99），旧字段 `max_copies` 等于 effective；后端校验和前端份数上限都用 effective。

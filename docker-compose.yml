@@ -17,10 +17,6 @@ services:
       # USB access is required for local USB printers. Restrict this mapping
       # to the printer bus or device on production hosts when known.
       - /dev/bus/usb:/dev/bus/usb
-      - /run/udev:/run/udev:ro
-      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
-    security_opt:
-      - apparmor:unconfined
     device_cgroup_rules:
       - 'c 189:* rmw'
     environment:

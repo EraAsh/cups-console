@@ -70,4 +70,4 @@ curl http://127.0.0.1:18767/api/v1/health
 
 卷用途：`.data` 存 Token/任务/上传；`.etc` 存 CUPS 配置和队列；`.spool` 存 CUPS spool；`.drivers` 存驱动数据。USB 映射用于本地打印机，生产环境尽量只映射实际设备。
 
-注意：compose 默认指向 `../cups-web/.data`、`../cups-web/.etc`、`../cups-web/.drivers`，即复用原 CUPS 部署的配置与驱动目录。若这些目录不存在或为空，容器会看到空 `printers.conf` 和空队列，启动时直接报 `cupsd exited before readiness`。同时保留 `apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket` 挂载，缺少时 USB 打印机可能不可用。
+注意：compose 默认指向 `../cups-web/.data`、`../cups-web/.etc`、`../cups-web/.drivers`，即复用原 CUPS 部署的配置与驱动目录。若这些目录不存在或为空，容器会看到空 `printers.conf` 和空队列，启动时直接报 `cupsd exited before readiness`。2026-12-30 真机逐项复核：`apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket` 三项在本镜像上均可去掉（去掉后容器启动、队列、USB 节点、capabilities 仍正常），默认 compose 已不包含它们；若换主机或换基础镜像后 USB 异常，再按此顺序逐步加回排查。
