@@ -251,6 +251,19 @@ func (s *Server) idcards(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New("证件路径无效"))
 		return
 	}
+	if len(parts) == 2 {
+		switch parts[1] {
+		case "layout":
+			s.idcardLayoutPreview(w, r, id)
+			return
+		case "layout-preview":
+			s.idcardLayoutImage(w, r, id)
+			return
+		case "print":
+			s.idcardPrint(w, r, id)
+			return
+		}
+	}
 	side := parts[1]
 	if side != idcardSideFront && side != idcardSideBack {
 		writeError(w, http.StatusBadRequest, errors.New("证件面参数无效（只能是 front 或 back）"))
