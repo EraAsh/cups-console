@@ -504,12 +504,13 @@ func (s *Server) runSANEScan(ctx context.Context, device, dir string, p ScanPara
 	if err != nil {
 		return nil, errors.New("系统未安装 SANE（scanimage），无法使用 SANE 扫描仪")
 	}
-	mode := "Color"
+	// brscan4 的 --mode 只认后端原生命名："24bit Color" / "Gray" / "Black & White"
+	mode := "24bit Color"
 	switch p.Mode {
 	case "gray":
 		mode = "Gray"
 	case "bw":
-		mode = "Lineart"
+		mode = "Black & White"
 	}
 	source := "Flatbed"
 	if p.Source == "adf" {
