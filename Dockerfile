@@ -7,7 +7,7 @@ RUN go build -trimpath -ldflags='-s -w' -o /out/cups-console ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends cups cups-client curl util-linux printer-driver-brlaser poppler-utils ghostscript python3 python3-pil python3-numpy python3-opencv fonts-wqy-zenhei sane-utils sane-airscan tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends cups cups-client curl util-linux printer-driver-brlaser poppler-utils ghostscript python3 python3-pil python3-numpy python3-opencv fonts-wqy-zenhei sane-utils sane-airscan libusb-0.1-4 tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system cupsconsole \
     && useradd --system --gid cupsconsole --home-dir /app --create-home cupsconsole \
@@ -20,6 +20,11 @@ COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY --chown=root:root watermark.py /usr/local/lib/cups-console/watermark.py
 COPY --chown=root:root idcard_kit.py /usr/local/lib/cups-console/idcard_kit.py
 COPY --chown=root:root scan_kit.py /usr/local/lib/cups-console/scan_kit.py
+# Brother MFC-7360 扫描：安装官方 brscan4 SANE 后端（USB 扫描）
+RUN curl -fsSL --retry 2 -o /tmp/brscan4.deb https://download.brother.com/welcome/dlf105200/brscan4-0.4.11-1.amd64.deb \
+    && dpkg -i /tmp/brscan4.deb || (apt-get update && apt-get install -y -f && rm -rf /var/lib/apt/lists/*) \
+    && rm -f /tmp/brscan4.deb \
+    && grep -q brother4 /etc/sane.d/dll.conf
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh /usr/local/lib/cups-console/watermark.py /usr/local/lib/cups-console/idcard_kit.py /usr/local/lib/cups-console/scan_kit.py
 WORKDIR /app
 EXPOSE 18767
