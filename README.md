@@ -71,3 +71,10 @@ curl http://127.0.0.1:18767/api/v1/health
 卷用途：`.data` 存 Token/任务/上传；`.etc` 存 CUPS 配置和队列；`.spool` 存 CUPS spool；`.drivers` 存驱动数据。USB 映射用于本地打印机，生产环境尽量只映射实际设备。
 
 注意：compose 默认指向 `../cups-web/.data`、`../cups-web/.etc`、`../cups-web/.drivers`，即复用原 CUPS 部署的配置与驱动目录。若这些目录不存在或为空，容器会看到空 `printers.conf` 和空队列，启动时直接报 `cupsd exited before readiness`。2026-12-30 真机逐项复核：`apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket` 三项在本镜像上均可去掉（去掉后容器启动、队列、USB 节点、capabilities 仍正常），默认 compose 已不包含它们；若换主机或换基础镜像后 USB 异常，再按此顺序逐步加回排查。
+
+## 普通文档打印（纸张 / 水印 / 预览）
+
+- 纸张、纸张类型、纸盒、方向、缩放、页码范围、边距、水印全部按 capabilities 校验，并真实传给 `lp`（media / media-type / InputSlot / orientation-requested / scaling / fit-to-page / page-ranges / page-set / page-left…）。
+- 自定义纸张支持 mm/inch，50–1200 mm 限制，并按设备纸张范围校验；纸张预设与打印预设通过 `/api/v1/paper-presets`、`/api/v1/presets` 持久化。
+- 预览：`GET /api/v1/files/{id}/preview/info` 返回 PDF 页数/页面尺寸（mm）或图片像素尺寸；`GET /api/v1/files/{id}/preview?page=N` 返回 PNG 缩略图，依赖容器内 poppler（pdfinfo/pdftoppm），8 秒超时、最多 200 页。
+- 水印：提交前由 `watermark.py`（Python + Pillow + `fonts-wqy-zenhei` 中文字体）把 PDF 每页/图片栅格化、叠加文字、输出到随机临时目录的新文件，再交给 CUPS；原上传文件不覆盖，打印结束后删除临时目录。支持中文；TXT 不支持水印；PDF 超过 50 页拒绝水印处理；栅格化输出默认 150 dpi。
