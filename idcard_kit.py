@@ -259,6 +259,10 @@ def cmd_layout(args):
         for _ in range(copies):
             cards += [("front", front), ("back", back)]
         cols, rows = len(cards), 1
+    elif arrangement == "separate":
+        cards = [("front", front)] * copies
+        cols, rows = 1, copies
+        back = back
     elif arrangement == "front-only":
         cards = [("front", front)] * copies
         cols, rows = 1, copies
