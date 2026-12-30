@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-//go:embed static/*
+//go:embed all:static
 var staticFiles embed.FS
 
 type Server struct {
@@ -158,8 +158,11 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("DELETE /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionDelete)))
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.api)))
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))
-	mux.HandleFunc("/idcard", s.idcardPage)
-	mux.HandleFunc("/scan", s.scanPage)
+	mux.HandleFunc("/legacy/idcard", s.idcardPage)
+	mux.HandleFunc("/legacy/scan", s.scanPage)
+	mux.HandleFunc("/legacy", s.legacyIndex)
+	mux.HandleFunc("/idcard", s.spa)
+	mux.HandleFunc("/scan", s.spa)
 	mux.HandleFunc("/", s.index)
 	return logging(mux)
 }
@@ -243,18 +246,30 @@ func (s *Server) idcardPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-func (s *Server) index(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
+func (s *Server) legacyIndex(w http.ResponseWriter, r *http.Request) {
 	data, err := staticFiles.ReadFile("static/index.html")
 	if err != nil {
 		http.Error(w, "前端资源不可用", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
+}
+
+func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
+	data, err := staticFiles.ReadFile("static/ui/index.html")
+	if err != nil {
+		http.Error(w, "前端资源不可用", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) index(w http.ResponseWriter, r *http.Request) {
+	s.spa(w, r)
 }
 
 func (s *Server) maintenanceCleanup(w http.ResponseWriter, r *http.Request) {
