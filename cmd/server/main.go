@@ -76,6 +76,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &Server{config: config, jobs: jobs, files: files, presetsStore: presetsStore, paperPresetsStore: paperPresetsStore, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
+	server.purgeIDCards()
 
 	httpServer := &http.Server{
 		Addr:              config.Addr,
@@ -149,6 +150,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.api)))
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))
+	mux.HandleFunc("/idcard", s.idcardPage)
 	mux.HandleFunc("/", s.index)
 	return logging(mux)
 }
@@ -177,6 +179,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.paperPresets(w, r)
 	case (r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, "/api/v1/paper-presets/"):
 		s.paperPresets(w, r)
+	case r.URL.Path == "/api/v1/idcards" || strings.HasPrefix(r.URL.Path, "/api/v1/idcards/"):
+		s.idcards(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview/info"):
 		s.previewInfo(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview"):
@@ -198,6 +202,17 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) idcardPage(w http.ResponseWriter, r *http.Request) {
+	data, err := staticFiles.ReadFile("static/idcard.html")
+	if err != nil {
+		http.Error(w, "前端资源不可用", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
@@ -400,6 +415,9 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 	}
 	if action == "retry" {
 		*job = normalizeJob(*job)
+		if job.Kind == "idcard" {
+			return errors.New("证件临时文件已删除，请重新上传证件后再打印")
+		}
 		if job.Status == JobCompleted {
 			return errors.New("已完成任务不能重试")
 		}
@@ -683,6 +701,7 @@ func (s *Server) cleanupLoop(stop <-chan struct{}) {
 			if err := s.files.CleanupExpired(nowUTC()); err != nil {
 				log.Printf("清理过期文件失败：%v", err)
 			}
+			s.cleanupIDCards(nowUTC())
 		case <-stop:
 			return
 		}

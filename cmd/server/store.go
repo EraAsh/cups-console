@@ -24,31 +24,33 @@ type StoredFile struct {
 }
 
 type Job struct {
-	ID           string       `json:"id"`
-	FileID       string       `json:"file_id,omitempty"`
-	CUPSJobID    string       `json:"cups_job_id,omitempty"`
-	Filename     string       `json:"filename"`
-	Printer      string       `json:"printer"`
-	Status       string       `json:"status"`
-	StatusSource string       `json:"status_source,omitempty"`
-	Copies       int          `json:"copies"`
-	Color        string       `json:"color"`
-	Duplex       string       `json:"duplex"`
-	Paper        string       `json:"paper,omitempty"`
-	CustomPaper  *CustomPaper `json:"custom_paper,omitempty"`
-	PaperType    string       `json:"paper_type,omitempty"`
-	Tray         string       `json:"tray,omitempty"`
-	Orientation  string       `json:"orientation,omitempty"`
-	Scale        string       `json:"scale,omitempty"`
-	ScalePercent int          `json:"scale_percent,omitempty"`
-	PageRanges   string       `json:"page_ranges,omitempty"`
-	Margins      *Margins     `json:"margins,omitempty"`
-	Watermark    *Watermark   `json:"watermark,omitempty"`
-	Preset       string       `json:"preset,omitempty"`
-	Error        string       `json:"error,omitempty"`
-	CreatedAt    time.Time    `json:"created_at"`
-	SubmittedAt  time.Time    `json:"submitted_at,omitempty"`
-	UpdatedAt    time.Time    `json:"updated_at"`
+	ID           string        `json:"id"`
+	FileID       string        `json:"file_id,omitempty"`
+	CUPSJobID    string        `json:"cups_job_id,omitempty"`
+	Kind         string        `json:"kind,omitempty"`
+	Filename     string        `json:"filename"`
+	Printer      string        `json:"printer"`
+	Status       string        `json:"status"`
+	StatusSource string        `json:"status_source,omitempty"`
+	Copies       int           `json:"copies"`
+	Color        string        `json:"color"`
+	Duplex       string        `json:"duplex"`
+	Paper        string        `json:"paper,omitempty"`
+	CustomPaper  *CustomPaper  `json:"custom_paper,omitempty"`
+	PaperType    string        `json:"paper_type,omitempty"`
+	Tray         string        `json:"tray,omitempty"`
+	Orientation  string        `json:"orientation,omitempty"`
+	Scale        string        `json:"scale,omitempty"`
+	ScalePercent int           `json:"scale_percent,omitempty"`
+	PageRanges   string        `json:"page_ranges,omitempty"`
+	Margins      *Margins      `json:"margins,omitempty"`
+	Watermark    *Watermark    `json:"watermark,omitempty"`
+	Preset       string        `json:"preset,omitempty"`
+	IDCardLayout *IDCardLayout `json:"idcard_layout,omitempty"`
+	Error        string        `json:"error,omitempty"`
+	CreatedAt    time.Time     `json:"created_at"`
+	SubmittedAt  time.Time     `json:"submitted_at,omitempty"`
+	UpdatedAt    time.Time     `json:"updated_at"`
 }
 
 const (

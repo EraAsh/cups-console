@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>证件打印 · CUPS 打印控制台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .shell{max-width:1080px}
+    .sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .side-card{border:1px solid #e3e6ea;border-radius:12px;padding:12px}
+    .side-card h3{margin:0 0 8px;font-size:15px}
+    .drop{border:1px dashed #b9c0c9;border-radius:10px;padding:18px;text-align:center;cursor:pointer;display:block}
+    .drop.drag{background:#eef6ff;border-color:#4c8dff}
+    .stage{position:relative;margin-top:10px;background:#f4f5f7;border-radius:8px;overflow:hidden;display:none}
+    .stage img{display:block;width:100%;height:auto}
+    .stage.show{display:block}
+    .corner{position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #2b6df6;transform:translate(-50%,-50%);touch-action:none;cursor:grab}
+    .small{font-size:12px;color:#6b7280}
+    .warn{color:#9a6700;background:#fff7e6;border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px}
+    .ok{color:#19763b;background:#e8f7ed;border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+    .row label{display:flex;flex-direction:column;font-size:12px;gap:4px}
+    .checks{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0}
+    .checks label{display:flex;gap:4px;align-items:center;font-size:13px}
+    #layout-preview{max-width:100%;border:1px solid #e3e6ea;border-radius:8px;background:#fff}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    @media (max-width:760px){.sides{grid-template-columns:1fr}.row label{flex:1 1 45%}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><p class="eyebrow">ID CARD PRINT</p><h1>证件打印</h1></div>
+      <a href="/" class="ghost button-link">普通文档打印</a>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <label>API Token<input id="token" type="password" placeholder="API Token"><button id="save-token" class="ghost" type="button">保存令牌</button></label>
+        <label>打印机<select id="printer"><option value="">加载中…</option></select></label>
+        <span id="capability-status" class="sub"></span>
+      </div>
+      <p id="session-status" class="small">初始化临时证件会话…</p>
+    </section>
+
+    <section class="sides">
+      <article class="side-card" data-side="front">
+        <h3>身份证正面（人像面）</h3>
+        <label class="drop" for="file-front">点击 / 拖拽 / 手机拍照上传<span class="small">支持 JPG PNG WEBP，最大 10 MB</span></label>
+        <input id="file-front" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+        <div class="stage" id="stage-front"><img id="img-front" alt="正面"><span class="corner" data-i="0"></span><span class="corner" data-i="1"></span><span class="corner" data-i="2"></span><span class="corner" data-i="3"></span></div>
+        <div id="warn-front"></div>
+        <div class="toolbar">
+          <button class="ghost send" data-action="detect">重新识别</button>
+          <button class="ghost send" data-action="reset">恢复原图</button>
+          <button class="ghost send" data-action="delete-side">删除</button>
+        </div>
+        <div class="row">
+          <label>旋转<select class="adj" data-k="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+          <label>角度<input class="adj" data-k="angle" type="number" min="-15" max="15" step="0.5" value="0"></label>
+          <label>缩放<input class="adj" data-k="scale" type="number" min="0.8" max="1.2" step="0.01" value="1"></label>
+          <label>亮度<input class="adj" data-k="brightness" type="number" min="0.5" max="1.8" step="0.05" value="1"></label>
+          <label>对比度<input class="adj" data-k="contrast" type="number" min="0.5" max="1.8" step="0.05" value="1"></label>
+          <label>锐化<input class="adj" data-k="sharpen" type="number" min="0" max="2" step="0.1" value="0"></label>
+          <label class="check"><input class="adj" data-k="gray" type="checkbox">黑白</label>
+          <button class="ghost send" data-action="adjust">应用调节</button>
+        </div>
+      </article>
+
+      <article class="side-card" data-side="back">
+        <h3>身份证反面（国徽面）</h3>
+        <label class="drop" for="file-back">点击 / 拖拽 / 手机拍照上传<span class="small">支持 JPG PNG WEBP，最大 10 MB</span></label>
+        <input id="file-back" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+        <div class="stage" id="stage-back"><img id="img-back" alt="反面"><span class="corner" data-i="0"></span><span class="corner" data-i="1"></span><span class="corner" data-i="2"></span><span class="corner" data-i="3"></span></div>
+        <div id="warn-back"></div>
+        <div class="toolbar">
+          <button class="ghost send" data-action="detect">重新识别</button>
+          <button class="ghost send" data-action="reset">恢复原图</button>
+          <button class="ghost send" data-action="delete-side">删除</button>
+        </div>
+        <div class="row">
+          <label>旋转<select class="adj" data-k="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+          <label>角度<input class="adj" data-k="angle" type="number" min="-15" max="15" step="0.5" value="0"></label>
+          <label>缩放<input class="adj" data-k="scale" type="number" min="0.8" max="1.2" step="0.01" value="1"></label>
+          <label>亮度<input class="adj" data-k="brightness" type="number" min="0.5" max="1.8" step="0.05" value="1"></label>
+          <label>对比度<input class="adj" data-k="contrast" type="number" min="0.5" max="1.8" step="0.05" value="1"></label>
+          <label>锐化<input class="adj" data-k="sharpen" type="number" min="0" max="2" step="0.1" value="0"></label>
+          <label class="check"><input class="adj" data-k="gray" type="checkbox">黑白</label>
+          <button class="ghost send" data-action="adjust">应用调节</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="card">
+      <h2>排版与打印</h2>
+      <div class="row">
+        <label>排版方式<select id="arrangement">
+          <option value="same-page-vertical">正反面同页 · 上下</option>
+          <option value="same-page-horizontal">正反面同页 · 左右</option>
+          <option value="separate">正反面分别打印（两页）</option>
+          <option value="front-only">仅正面</option>
+          <option value="back-only">仅反面</option>
+        </select></label>
+        <label>每页份数<input id="copies-page" type="number" min="1" max="6" value="1"></label>
+        <label>缩放<select id="card-scale"><option value="actual">实际大小 85.6×54 mm</option><option value="110">110%</option><option value="120">120%</option><option value="custom">自定义</option></select></label>
+        <label>缩放%<input id="card-scale-percent" type="number" min="50" max="200" value="100" disabled></label>
+        <label>间距 mm<input id="gap-mm" type="number" min="0" max="50" step="0.5" value="4"></label>
+        <label>页边距 mm<input id="margin-mm" type="number" min="0" max="40" step="0.5" value="8"></label>
+        <label>纸张<select id="paper"><option value="">设备默认(A4)</option></select></label>
+        <label>方向<select id="orientation"><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>
+      </div>
+      <div class="checks">
+        <label><input id="border" type="checkbox">边框</label>
+        <label><input id="rounded" type="checkbox">圆角</label>
+        <label><input id="crop-marks" type="checkbox">裁剪辅助线</label>
+        <label><input id="labels" type="checkbox">正反面标签</label>
+      </div>
+      <div class="row">
+        <label>校准偏移X mm<input id="offset-x" type="number" min="-20" max="20" step="0.5" value="0"></label>
+        <label>校准偏移Y mm<input id="offset-y" type="number" min="-20" max="20" step="0.5" value="0"></label>
+      </div>
+      <h3>用途水印</h3>
+      <div class="row">
+        <label>模板<select id="wm-template">
+          <option value="">不使用水印</option>
+          <option value="仅供办理业务使用">仅供办理业务使用</option>
+          <option value="再次复印无效">再次复印无效</option>
+          <option value="仅供身份验证使用">仅供身份验证使用</option>
+          <option value="__custom">自定义…</option>
+        </select></label>
+        <label>文字<input id="wm-text" type="text" maxlength="40"></label>
+        <label>位置<select id="wm-position"><option value="center">居中</option><option value="top-left">左上</option><option value="top-right">右上</option><option value="bottom-left">左下</option><option value="bottom-right">右下</option></select></label>
+        <label>角度<input id="wm-angle" type="number" min="-90" max="90" value="45"></label>
+        <label>透明度<input id="wm-opacity" type="number" min="0.05" max="0.6" step="0.05" value="0.15"></label>
+        <label>字号<input id="wm-size" type="number" min="8" max="96" value="48"></label>
+      </div>
+      <div class="toolbar">
+        <button id="make-preview" class="primary" type="button">生成排版预览</button>
+        <button id="do-print" class="primary" type="button">打印证件</button>
+        <button id="delete-session" class="ghost" type="button">立即删除临时文件</button>
+      </div>
+      <p id="message" class="message"></p>
+      <div id="layout-info" class="sub"></div>
+      <img id="layout-preview" alt="排版预览" class="hidden">
+    </section>
+  </main>
+  <script src="/static/idcard.js"></script>
+</body>
+</html>
