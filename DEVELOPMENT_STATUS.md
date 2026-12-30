@@ -156,4 +156,4 @@ go test -race ./cmd/server：通过
 - 用途水印（中文模板 + 自定义，位置/角度/透明度/字号），预览与打印同一渲染链路
 - API：`/api/v1/idcards`、`/{id}/{side}/image|detect|corners|adjust|reset|preview`、`/{id}/layout`、`/{id}/layout-preview`、`/{id}/print`、`DELETE /{id}`，全部 Token 鉴权
 - 任务记录 Kind=idcard + 排版参数，不含图片；打印提交后自动删除临时目录；retry 明确返回「证件临时文件已删除，请重新上传」
-- 真机打印：未打印（待确认）
+- 真机打印（2026-12-30 15:28 CST）：单张 A4 虚构证件样图，同页上下、85.6×54 实际大小、间距 6mm、边距 8mm、边框/裁剪线/标签、中文水印“仅供身份验证使用”；Job `MFC-7360-9`，completed，status_source=ipp；打印后临时证件目录已删除，会话数 0；1 页 1 份，未重试
