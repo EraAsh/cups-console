@@ -157,3 +157,14 @@ go test -race ./cmd/server：通过
 - API：`/api/v1/idcards`、`/{id}/{side}/image|detect|corners|adjust|reset|preview`、`/{id}/layout`、`/{id}/layout-preview`、`/{id}/print`、`DELETE /{id}`，全部 Token 鉴权
 - 任务记录 Kind=idcard + 排版参数，不含图片；打印提交后自动删除临时目录；retry 明确返回「证件临时文件已删除，请重新上传」
 - 真机打印（2026-12-30 15:28 CST）：单张 A4 虚构证件样图，同页上下、85.6×54 实际大小、间距 6mm、边距 8mm、边框/裁剪线/标签、中文水印“仅供身份验证使用”；Job `MFC-7360-9`，completed，status_source=ipp；打印后临时证件目录已删除，会话数 0；1 页 1 份，未重试
+
+## 扫描 / OCR / 复印（2026-12-30，682f7fa）
+
+- 扫描仪发现：eSCL（`CUPS_CONSOLE_ESCL_TARGETS` 配置 http 目标 + `/eSCL/ScannerCapabilities`）+ SANE（`scanimage -L`），能力解析（平板/ADF/双面/色彩模式/分辨率/最大尺寸），能力未知标 unknown
+- 扫描任务：单页/ADF 多页/双面、取消、失败重试（重新提交）、进度轮询；输出 JPG/PNG/PDF；空白页检测、自动裁边、自动旋转、对比度增强（Pillow 后处理）；扫描临时目录 TTL 2 小时，启动清空
+- OCR：`POST /api/v1/scans/{id}/ocr`（tesseract chi_sim+eng），TXT/搜索 PDF 下载；手动触发
+- 复印：`POST /api/v1/scans/{id}/copy`（打印机、份数、颜色、双面、纸张、方向、缩放，按 capabilities 校验），任务进入现有任务列表，扫描/打印失败区分
+- 身份证扫描：`POST /api/v1/idcards/{id}/{side}/scan`，扫描后直接进入识别/矫正/排版；前端身份证页新增扫描按钮
+- 水印避让：默认 `outside`（卡片块下方空白处），选择居中时前端提示可能遮挡
+- NAS 真机：容器有 `scanimage`/`tesseract`（chi_sim/eng/osd），`scanimage -L` 未发现扫描仪（Brother MFC-7360 需 brscan 专有驱动，Debian 无包；且未配置 eSCL 目标），`/api/v1/scanners` 返回空列表；未做真机扫描
+- 测试：eSCL Mock（能力解析、单页、ADF 多页、失败/离线、取消、路径与鉴权、清理、身份证扫描录入）、扫描参数校验、复印参数校验等 72 个通过项
