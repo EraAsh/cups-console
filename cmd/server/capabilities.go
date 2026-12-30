@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -321,6 +323,8 @@ type paperDefinition struct {
 	W, H float64
 }
 
+var paperDimPattern = regexp.MustCompile(`(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(mm|in|cm)`)
+
 func standardPaper(raw string) (string, float64, float64) {
 	r := strings.ToLower(strings.TrimSuffix(raw, "_full"))
 	known := map[string]paperDefinition{
@@ -328,9 +332,27 @@ func standardPaper(raw string) (string, float64, float64) {
 		"na_letter_8.5x11in": {"Letter", 215.9, 279.4}, "na_legal_8.5x14in": {"Legal", 215.9, 355.6},
 		"iso_b5_176x250mm": {"B5", 176, 250}, "na_index-4x6_4x6in": {"4x6", 101.6, 152.4},
 		"oe_photo-4x6_4x6in": {"4x6", 101.6, 152.4},
+		"iso_a6_105x148mm":   {"A6", 105, 148}, "jis_b5_182x257mm": {"B5", 182, 257},
+		"jis_b6_128x182mm": {"B6", 128, 182}, "iso_b6_125x176mm": {"B6", 125, 176},
+		"iso_c5_162x229mm": {"C5", 162, 229}, "iso_b4_250x353mm": {"B4", 250, 353},
+		"na_monarch_3.875x7.5in": {"Monarch", 98.4, 190.5}, "na_executive_7.25x10.5in": {"Executive", 184.2, 266.7},
+		"na_number-10_4.125x9.5in": {"DL", 104.8, 241.3}, "iso_dl_110x220mm": {"DL", 110, 220},
+		"oe_envelope-10_4.125x9.5in": {"DL", 104.8, 241.3},
 	}
 	if v, ok := known[r]; ok {
 		return v.Name, v.W, v.H
+	}
+	if m := paperDimPattern.FindStringSubmatch(r); len(m) == 4 {
+		w, _ := strconv.ParseFloat(m[1], 64)
+		h, _ := strconv.ParseFloat(m[2], 64)
+		switch m[3] {
+		case "in":
+			w, h = w*25.4, h*25.4
+		case "cm":
+			w, h = w*10, h*10
+		}
+		name := strings.TrimSuffix(raw, "_"+m[0])
+		return name, math.Round(w*10) / 10, math.Round(h*10) / 10
 	}
 	return raw, 0, 0
 }

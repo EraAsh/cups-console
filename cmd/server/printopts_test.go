@@ -202,3 +202,25 @@ func TestPrintOptionArgs(t *testing.T) {
 		t.Fatalf("zero margins should not emit page-left: %s", zeroMargins)
 	}
 }
+
+func TestPaperSizeParsesDimensionFromRawName(t *testing.T) {
+	cases := map[string][2]float64{
+		"iso_a6_105x148mm":       {105, 148},
+		"jis_b5_182x257mm":       {182, 257},
+		"na_monarch_3.875x7.5in": {98.4, 190.5},
+		"iso_dl_110x220mm":       {110, 220},
+		"custom_200x300mm":       {200, 300},
+	}
+	for raw, want := range cases {
+		p := paperSize(raw)
+		if p.WidthMM == nil || p.HeightMM == nil {
+			t.Fatalf("%s missing dimensions", raw)
+		}
+		if round1(*p.WidthMM) != want[0] || round1(*p.HeightMM) != want[1] {
+			t.Fatalf("%s = %v x %v, want %v", raw, *p.WidthMM, *p.HeightMM, want)
+		}
+	}
+	if p := paperSize("unknown_media"); p.WidthMM != nil {
+		t.Fatalf("unknown media must not invent dimensions: %+v", p)
+	}
+}

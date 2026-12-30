@@ -262,7 +262,7 @@ $('#custom-width').addEventListener('input',updatePaperUI);$('#custom-height').a
 $('#scale').addEventListener('change',syncConditionalFields);
 $('#page-mode').addEventListener('change',()=>{syncConditionalFields();renderPreview()});
 $('#page-from').addEventListener('change',renderPreview);$('#page-to').addEventListener('change',renderPreview);
-$('#margin-mode').addEventListener('change',syncConditionalFields);
+$('#margin-mode').addEventListener('change',()=>{syncConditionalFields();renderPreview()});
 ['#margin-top','#margin-bottom','#margin-left','#margin-right'].forEach(id=>$(id).addEventListener('change',renderPreview));
 ['#orientation','#scale-percent'].forEach(id=>$(id).addEventListener('change',renderPreview));
 ['#wm-enable','#wm-angle','#wm-opacity','#wm-size','#wm-text','#wm-position'].forEach(id=>$(id).addEventListener('change',renderPreview));
