@@ -187,7 +187,9 @@ def stamp_watermark(base, args):
     layer = layer.rotate(-getattr(args, "wm_angle", 45), expand=True, resample=Image.BICUBIC)
     pos = getattr(args, "wm_position", "center")
     margins = int(min(base.size) * 0.06)
-    if pos == "top-left":
+    if pos == "outside" and getattr(args, "wm_outside_y", None) is not None:
+        xy = ((base.size[0] - layer.size[0]) // 2, int(args.wm_outside_y))
+    elif pos == "top-left":
         xy = (margins, margins)
     elif pos == "top-right":
         xy = (base.size[0] - layer.size[0] - margins, margins)
@@ -314,6 +316,9 @@ def cmd_layout(args):
             cx = start_x + (i % grid_cols) * (card_w + gap)
             cy = start_y + (i // grid_cols) * (card_h + gap)
             draw_card(page, img, cx, cy, kind)
+        if getattr(args, "wm_position", "center") == "outside":
+            below = start_y + total_h + gap
+            args.wm_outside_y = below if below + 10 < page_h else None
         page = stamp_watermark(page, args)
         return page
 

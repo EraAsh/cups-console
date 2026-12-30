@@ -34,6 +34,7 @@ type Server struct {
 	syncMu            sync.Mutex
 	capMu             sync.Mutex
 	capabilities      map[string]capabilityCacheEntry
+	scanJobs          *scanJobState
 }
 
 type capabilityCacheEntry struct {
@@ -76,7 +77,9 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &Server{config: config, jobs: jobs, files: files, presetsStore: presetsStore, paperPresetsStore: paperPresetsStore, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
+	server.initScans()
 	server.purgeIDCards()
+	server.purgeScans()
 
 	httpServer := &http.Server{
 		Addr:              config.Addr,
@@ -151,6 +154,7 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.api)))
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))
 	mux.HandleFunc("/idcard", s.idcardPage)
+	mux.HandleFunc("/scan", s.scanPage)
 	mux.HandleFunc("/", s.index)
 	return logging(mux)
 }
@@ -179,6 +183,12 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.paperPresets(w, r)
 	case (r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, "/api/v1/paper-presets/"):
 		s.paperPresets(w, r)
+	case r.URL.Path == "/api/v1/scanners":
+		s.scanners(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/v1/scanners/"):
+		s.scannerCapabilities(w, r)
+	case r.URL.Path == "/api/v1/scans" || strings.HasPrefix(r.URL.Path, "/api/v1/scans/"):
+		s.scans(w, r)
 	case r.URL.Path == "/api/v1/idcards" || strings.HasPrefix(r.URL.Path, "/api/v1/idcards/"):
 		s.idcards(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview/info"):
@@ -202,6 +212,17 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) scanPage(w http.ResponseWriter, r *http.Request) {
+	data, err := staticFiles.ReadFile("static/scan.html")
+	if err != nil {
+		http.Error(w, "前端资源不可用", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }
 
 func (s *Server) idcardPage(w http.ResponseWriter, r *http.Request) {
@@ -702,6 +723,9 @@ func (s *Server) cleanupLoop(stop <-chan struct{}) {
 				log.Printf("清理过期文件失败：%v", err)
 			}
 			s.cleanupIDCards(nowUTC())
+			if s.scanJobs != nil {
+				s.cleanupScans(nowUTC())
+			}
 		case <-stop:
 			return
 		}

@@ -287,6 +287,8 @@ func (s *Server) idcards(w http.ResponseWriter, r *http.Request) {
 		s.idcardAdjust(w, r, id, side)
 	case "reset":
 		s.idcardReset(w, r, id, side)
+	case "scan":
+		s.idcardScan(w, r, id, side)
 	case "preview":
 		s.idcardPreview(w, r, id, side)
 	case "layout":

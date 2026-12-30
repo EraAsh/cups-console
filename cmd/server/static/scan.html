@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>扫描 · CUPS 打印控制台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .shell{max-width:1080px}
+    .pages{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+    .pages img{max-width:160px;border:1px solid #e3e6ea;border-radius:6px}
+    #ocr-text{width:100%;min-height:120px;margin-top:8px;font-family:inherit}
+    .progress{height:8px;background:#e8ebef;border-radius:4px;overflow:hidden;margin-top:8px}
+    .progress>div{height:100%;width:0;background:#2b6df6;transition:width .3s}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div><p class="eyebrow">SCAN / OCR / COPY</p><h1>扫描</h1></div>
+      <a href="/" class="ghost button-link">普通文档打印</a>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <label>API Token<input id="token" type="password"><button id="save-token" class="ghost" type="button">保存令牌</button></label>
+        <button id="reload-scanners" class="ghost" type="button">刷新扫描仪</button>
+      </div>
+      <div id="scanner-list" class="small">未加载</div>
+    </section>
+
+    <section class="card">
+      <h2>扫描设置</h2>
+      <div class="row">
+        <label>扫描仪<select id="scanner"><option value="">选择扫描仪</option></select></label>
+        <label>来源<select id="source"><option value="flatbed">平板</option><option value="adf">ADF 进纸器</option></select></label>
+        <label>模式<select id="mode"><option value="color">彩色</option><option value="gray">灰度</option><option value="bw">黑白</option></select></label>
+        <label>分辨率<select id="resolution"><option>100</option><option selected>200</option><option>300</option><option>600</option></select></label>
+        <label>纸张<select id="paper"><option value="a4">A4</option><option value="a5">A5</option><option value="idcard">身份证</option><option value="custom">自定义区域</option></select></label>
+        <label>输出<select id="format"><option value="pdf">PDF</option><option value="jpg">JPG</option><option value="png">PNG</option></select></label>
+        <label class="check"><input id="duplex" type="checkbox">双面（ADF）</label>
+      </div>
+      <div class="row" id="region-row" style="display:none">
+        <label>宽 mm<input id="region-w" type="number" min="10" max="400" value="85.6"></label>
+        <label>高 mm<input id="region-h" type="number" min="10" max="600" value="54"></label>
+      </div>
+      <div class="checks">
+        <label><input id="blank-removal" type="checkbox">删除空白页</label>
+        <label><input id="auto-crop" type="checkbox">自动裁边</label>
+        <label><input id="auto-rotate" type="checkbox">自动旋转</label>
+        <label><input id="enhance" type="checkbox">去阴影/对比度增强</label>
+      </div>
+      <div class="toolbar">
+        <button id="start-scan" class="primary" type="button">开始扫描</button>
+        <button id="cancel-scan" class="ghost" type="button" disabled>取消</button>
+      </div>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <p id="scan-status" class="small"></p>
+      <div id="page-list" class="pages"></div>
+    </section>
+
+    <section class="card">
+      <h2>OCR（手动开启）</h2>
+      <div class="row">
+        <label>语言<select id="ocr-lang"><option value="chi_sim+eng">中文+英文</option><option value="chi_sim">中文</option><option value="eng">英文</option></select></label>
+        <button id="start-ocr" class="ghost" type="button">识别文字</button>
+        <button id="download-txt" class="ghost" type="button">下载 TXT</button>
+        <button id="download-pdf" class="ghost" type="button">下载 PDF</button>
+      </div>
+      <textarea id="ocr-text" placeholder="OCR 结果"></textarea>
+      <p id="ocr-status" class="small"></p>
+    </section>
+
+    <section class="card">
+      <h2>复印（扫描后直接打印）</h2>
+      <div class="row">
+        <label>打印机<select id="printer"><option value="">选择打印机</option></select></label>
+        <label>份数<input id="copies" type="number" min="1" max="99" value="1"></label>
+        <label>颜色<select id="color"><option value="monochrome">黑白</option><option value="color">彩色</option></select></label>
+        <label>双面<select id="duplex-print"><option value="none">单面</option><option value="long-edge">双面（长边）</option><option value="short-edge">双面（短边）</option></select></label>
+        <label>纸张<select id="print-paper"><option value="">设备默认</option></select></label>
+        <label>方向<select id="orientation"><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>
+        <label>缩放<select id="scale"><option value="actual">100%</option><option value="fit">适合页面</option><option value="custom">自定义</option></select></label>
+        <button id="do-copy" class="primary" type="button">复印</button>
+      </div>
+      <p id="copy-status" class="small"></p>
+    </section>
+  </main>
+  <script src="/static/scan.js"></script>
+</body>
+</html>

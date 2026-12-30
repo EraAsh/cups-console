@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
-const state={session:null,caps:null,corners:{front:null,back:null},uploaded:{front:false,back:false}};
+const state={session:null,caps:null,corners:{front:null,back:null},uploaded:{front:false,back:false},scanners:[]};
 const AUTH=()=>`Bearer ${localStorage.getItem('cups-api-token')||''}`;
 
 function msg(t){$('#message').textContent=t}
@@ -30,6 +30,22 @@ async function loadDevices(){
   }catch(e){$('#session-status').textContent=e.message}
 }
 
+async function loadScanners(){
+  try{const d=await api('/scanners');state.scanners=d.scanners||[];const ok=state.scanners.filter(x=>x.online);
+    $('#scan-scanner').innerHTML=ok.length?ok.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''):'<option value="">未发现扫描仪</option>';
+  }catch(e){$('#scan-scanner').innerHTML='<option value="">扫描仪不可用</option>'}
+}
+async function scanSide(side){
+  const scanner=$('#scan-scanner').value;if(!scanner){msg('未发现可用的扫描仪');return}
+  msg('正在扫描…');
+  try{
+    if(!state.session)await ensureSession();
+    const d=await api(`/idcards/${state.session.id}/${side}/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scanner,resolution:300,mode:'color'})});
+    state.uploaded[side]=true;state.corners[side]=d.state.corners||null;
+    await refreshSideImage(side);showWarnings(side,d.state.warnings||[]);
+    msg(side==='front'?'正面已扫描，请翻面后扫描反面':'反面已扫描，可生成预览并打印');
+  }catch(e){msg(e.message)}
+}
 async function loadCaps(){
   const n=$('#printer').value;if(!n)return;
   try{
@@ -128,6 +144,8 @@ async function sendAction(card,action){
       const d=await api(`/idcards/${state.session.id}/${side}/reset`,{method:'POST'});
       card.querySelectorAll('.adj').forEach(el=>{el.type==='checkbox'?el.checked=false:el.value=el.dataset.k==='scale'||el.dataset.k==='brightness'||el.dataset.k==='contrast'?'1':el.dataset.k==='rotate'?'0':'0'});
       await refreshSideImage(side);msg('已恢复');
+    }else if(action==='scan'){
+      await scanSide(side);
     }else if(action==='delete-side'){
       // 删除该面：重新建立会话保持其它面不便做，直接提示重新上传
       msg('删除该面请重新上传覆盖，或点击“立即删除临时文件”');
@@ -210,5 +228,7 @@ $('#delete-session').onclick=async()=>{
 };
 
 bindCornerDrag();
+loadScanners();
 loadDevices();
+$('#wm-position').addEventListener('change',()=>{const v=$('#wm-position').value;if(v==='center')msg('提示：居中水印可能遮挡姓名、照片或号码，建议选择“卡片外”');else msg('')});
 ensureSession().catch(e=>{ $('#session-status').textContent='初始化失败：'+e.message; });

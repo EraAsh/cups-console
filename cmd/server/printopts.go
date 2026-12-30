@@ -213,7 +213,7 @@ func validateOptionSyntax(r PrintRequest) error {
 			return fmt.Errorf("水印文字最长 %d 个字符", watermarkText)
 		}
 		switch wm.Position {
-		case "", "center", "top-left", "top-right", "bottom-left", "bottom-right":
+		case "", "center", "outside", "top-left", "top-right", "bottom-left", "bottom-right":
 		default:
 			return fmt.Errorf("水印位置无效：%q", wm.Position)
 		}

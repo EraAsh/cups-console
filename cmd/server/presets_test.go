@@ -47,7 +47,7 @@ func newTestServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Server{
+	srv := &Server{
 		config:            Config{DataDir: dir, APIToken: "secret", MaxUpload: 1 << 20},
 		jobs:              jobs,
 		files:             files,
@@ -55,6 +55,8 @@ func newTestServer(t *testing.T) *Server {
 		paperPresetsStore: paperPresets,
 		cups:              &CUPSClient{available: func() bool { return true }, queryWait: time.Second, printWait: time.Second, runner: &captureRunner{}},
 	}
+	srv.initScans()
+	return srv
 }
 
 func TestPrintPresetCRUDAndReload(t *testing.T) {
