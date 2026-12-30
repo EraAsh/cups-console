@@ -35,6 +35,8 @@ type Server struct {
 	capMu             sync.Mutex
 	capabilities      map[string]capabilityCacheEntry
 	scanJobs          *scanJobState
+	sessOnce          sync.Once
+	sessions          *sessionStore
 }
 
 type capabilityCacheEntry struct {
@@ -151,6 +153,9 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
+	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)
+	mux.Handle("GET /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionStatus)))
+	mux.Handle("DELETE /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionDelete)))
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.api)))
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))
 	mux.HandleFunc("/idcard", s.idcardPage)
@@ -189,6 +194,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.scannerCapabilities(w, r)
 	case r.URL.Path == "/api/v1/scans" || strings.HasPrefix(r.URL.Path, "/api/v1/scans/"):
 		s.scans(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/maintenance/cleanup":
+		s.maintenanceCleanup(w, r)
 	case r.URL.Path == "/api/v1/idcards" || strings.HasPrefix(r.URL.Path, "/api/v1/idcards/"):
 		s.idcards(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview/info"):
@@ -206,7 +213,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if token == "" {
 			token = r.Header.Get("X-API-Token")
 		}
-		if subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) != 1 {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) != 1 && !s.cookieSessionValid(r) {
 			writeError(w, http.StatusUnauthorized, errors.New("未授权：需要有效 API Token"))
 			return
 		}
@@ -248,6 +255,13 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(data)
+}
+
+func (s *Server) maintenanceCleanup(w http.ResponseWriter, r *http.Request) {
+	now := nowUTC()
+	s.cleanupIDCards(now)
+	s.cleanupScans(now)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "cleaned_at": now})
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {

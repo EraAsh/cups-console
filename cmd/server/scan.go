@@ -504,14 +504,7 @@ func (s *Server) runSANEScan(ctx context.Context, device, dir string, p ScanPara
 	if err != nil {
 		return nil, errors.New("系统未安装 SANE（scanimage），无法使用 SANE 扫描仪")
 	}
-	// brscan4 的 --mode 只认后端原生命名："24bit Color" / "Gray" / "Black & White"
-	mode := "24bit Color"
-	switch p.Mode {
-	case "gray":
-		mode = "Gray"
-	case "bw":
-		mode = "Black & White"
-	}
+	mode := saneModeName(p.Mode)
 	source := "Flatbed"
 	if p.Source == "adf" {
 		source = "ADF"
@@ -533,13 +526,25 @@ func (s *Server) runSANEScan(ctx context.Context, device, dir string, p ScanPara
 		if msg == "" {
 			msg = err.Error()
 		}
-		return nil, fmt.Errorf("SANE 扫描失败：%s", msg)
+		return nil, withUSBLPHint(fmt.Errorf("SANE 扫描失败：%s", msg))
 	}
 	matches, _ := filepath.Glob(filepath.Join(dir, "page-*.png"))
 	if len(matches) == 0 {
-		return nil, errors.New("SANE 未生成扫描页面（可能无纸、卡纸或盖板未关）")
+		return nil, withUSBLPHint(errors.New("SANE 未生成扫描页面（可能无纸、卡纸或盖板未关）"))
 	}
 	return matches, nil
+}
+
+// saneModeName maps console mode names to brscan4 native --mode strings.
+func saneModeName(mode string) string {
+	switch mode {
+	case "gray":
+		return "Gray"
+	case "bw":
+		return "Black & White"
+	default:
+		return "24bit Color"
+	}
 }
 
 // ---------- scan job lifecycle ----------
@@ -776,7 +781,19 @@ func (s *Server) scanners(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, errors.New("不支持的方法"))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"scanners": s.discoverScanners(r.Context())})
+	list := s.discoverScanners(r.Context())
+	claims := usblpClaims()
+	warnings := []string{}
+	online := 0
+	for _, sc := range list {
+		if sc.Online {
+			online++
+		}
+	}
+	if online == 0 && len(claims) > 0 {
+		warnings = append(warnings, usblpHint())
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"scanners": list, "usblp_claims": claims, "warnings": warnings})
 }
 
 func (s *Server) scannerCapabilities(w http.ResponseWriter, r *http.Request) {
@@ -899,7 +916,7 @@ func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := s.findScanner(r.Context(), p.Scanner)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		writeError(w, http.StatusBadRequest, withUSBLPHint(err))
 		return
 	}
 	checkScanAgainstCapabilities(&p, info.Capabilities)
@@ -1211,7 +1228,7 @@ func (s *Server) idcardScan(w http.ResponseWriter, r *http.Request, id, side str
 	}
 	info, err := s.findScanner(r.Context(), body.Scanner)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		writeError(w, http.StatusBadRequest, withUSBLPHint(err))
 		return
 	}
 	p := ScanParams{Scanner: body.Scanner, Source: "flatbed", Mode: body.Mode, Resolution: body.Resolution, Paper: "idcard", Format: "png"}
