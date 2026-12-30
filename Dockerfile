@@ -7,7 +7,7 @@ RUN go build -trimpath -ldflags='-s -w' -o /out/cups-console ./cmd/server
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends cups cups-client curl util-linux printer-driver-brlaser poppler-utils ghostscript python3 python3-pil python3-numpy python3-opencv fonts-wqy-zenhei sane-utils sane-airscan libusb-0.1-4 tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends cups cups-client curl ca-certificates util-linux printer-driver-brlaser poppler-utils ghostscript python3 python3-pil python3-numpy python3-opencv fonts-wqy-zenhei sane-utils sane-airscan libusb-0.1-4 tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system cupsconsole \
     && useradd --system --gid cupsconsole --home-dir /app --create-home cupsconsole \
