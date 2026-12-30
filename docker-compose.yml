@@ -8,13 +8,19 @@ services:
       - "127.0.0.1:631:631"
       - "127.0.0.1:18767:18767"
     volumes:
-      - ./.data:/data
-      - ./.etc:/etc/cups
+      # CUPS 配置、任务数据、驱动目录由原 cups-web 部署持有，必须复用同一批
+      # 宿主机目录，否则新容器会看到空的 printers.conf 和空队列。
+      - ../cups-web/.data:/data
+      - ../cups-web/.etc:/etc/cups
       - ./.spool:/var/spool/cups
-      - ./.drivers:/opt/cups-drivers/data
+      - ../cups-web/.drivers:/opt/cups-drivers/data
       # USB access is required for local USB printers. Restrict this mapping
       # to the printer bus or device on production hosts when known.
       - /dev/bus/usb:/dev/bus/usb
+      - /run/udev:/run/udev:ro
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    security_opt:
+      - apparmor:unconfined
     device_cgroup_rules:
       - 'c 189:* rmw'
     environment:

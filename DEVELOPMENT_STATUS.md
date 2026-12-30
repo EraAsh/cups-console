@@ -5,7 +5,16 @@
 
 ## 当前结论
 
-基础打印 MVP 已完成安全加固、任务状态同步、任务控制、Docker 一体化容器和真实 USB 打印机控制验证。扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
+基础打印 MVP 已完成安全加固、任务状态同步、任务控制、Docker 一体化容器和真实 USB 打印机控制验证。
+
+打印机能力模型已完成真机只读验证（2026-12-30 11:50 CST）：
+
+- 新版 `cups-console:local` 已在 NAS 正式容器 `cups` 运行，`restart=unless-stopped`
+- 正式容器 `GET /api/v1/printers/MFC-7360/capabilities` 返回 `source=ipp`
+- 真机未授权 401、不存在 404、非法名称 400；后端按能力拒绝彩色/双面/超份数
+- 容器重启后能力接口与队列仍正常；本轮打印页数 0
+- 正式 compose 复用 `cups-web` 的数据/CUPS 配置/驱动卷，否则会挂到空目录导致 `cupsd exited before readiness`
+- 尚未验证：独立 IPP/IPPS 网络打印机、前端在正式环境的能力联动实测、真实彩色/双面输出扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
 
 ## 已实现
 

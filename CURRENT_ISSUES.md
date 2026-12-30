@@ -1,6 +1,26 @@
 # cups-console 当前问题清单
 
-更新时间：2026-12-30 09:45 CST
+更新时间：2026-12-30 11:55 CST
+
+## 已解决：新版正式容器启动失败
+
+根因（两个叠加）：
+
+1. `docker-compose.yml` 挂的是本仓库的 `./.data`、`./.etc`、`./.drivers`，这些都是空目录；真实 CUPS 配置、队列、PPD、驱动仍在原 `cups-web` 部署目录里，新容器看到的是空 `printers.conf` 和空队列；
+2. compose 缺少原部署的 `apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket`。之前隔离测试显式加了这些参数才成功，所以出现“隔离能起、线上起不来”。
+
+修复：compose 改为复用 `../cups-web/.data`、`../cups-web/.etc`、`../cups-web/.drivers`，补齐 udev/D-Bus 挂载和 `apparmor:unconfined`。修复后新版正式容器一次起成功，队列与 Token 均保留。
+
+真机只读验证（2026-12-30 11:50 CST，未打印）：
+
+- 未授权 401；不存在打印机 404；路径穿越 400
+- `source=ipp`，未回退 `lpoptions`
+- 彩色 false、双面 false（duplex_modes 仅 one-sided）、`max_copies=9999`
+- 纸张 A4/A5/A6/B5/B6/Letter/Legal/信封，默认 A4；纸盒 Auto/Tray1/Tray2/Tray3/MPTray/Manual；分辨率 600/1200 dpi；`accepting_jobs=true`、`queued_job_count=0`；marker 字段为空
+- `?refresh=1` 返回 200
+- 后端拒绝：`color=color` → 400「color 参数不受打印机支持：仅允许黑白打印」；`duplex=long-edge` → 400「duplex 参数不受打印机支持」；拷贝超限 → 400；拒绝后任务总数不变
+- 容器重启后重新请求 capabilities 仍为 `source=ipp`
+- 631 / 18767 仍只绑 127.0.0.1
 
 ## 已完成
 
@@ -19,6 +39,8 @@
 - 容器重启后 Token、队列、任务记录保持
 
 ## 仍存在风险
+
+0. 份数上限不一致：能力接口返回 `max_copies=9999`，创建任务却按 99 拦截，提示「份数必须在 1 到 99 之间」。前端上限与会话校验需以能力值为准，待统一。
 
 1. 独立 IPP/IPPS 网络打印机尚未验证，当前真实验证来自 USB 打印机对应的 CUPS IPP 服务。
 2. 真实双面与彩色输出未验证，取决于打印机能力。

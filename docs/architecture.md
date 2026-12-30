@@ -139,3 +139,9 @@ stateDiagram-v2
 - Raw 9100、LPD 和 IPP-S discovery 应统一由 CUPS 管理，直接探测容易误报
 - SANE/eSCL 设备需要权限、网络广播或对应驱动
 - ESP32 只能传输已处理的打印数据和上报状态，不能承担文档转换、OCR 或完整 CUPS
+
+## 部署约束（真机验证后补充）
+
+- 一体化容器的 CUPS 配置卷必须指向原 CUPS 部署的 `etc` 目录，驱动卷同理；指向空目录会导致容器内没有 `printers.conf`，`cupsd` 在 readiness 阶段直接退出，日志只显示 `cupsd exited before readiness`。
+- 容器需要 `apparmor:unconfined` 以及 `/run/udev`、`/run/dbus/system_bus_socket` 挂载才能稳定访问 USB 打印机；隔离测试与生产 compose 的差异会掩盖真实问题，排障时先对齐运行参数。
+- 能力接口（`source=ipp`）、后端参数拒绝、容器重启后的能力可用性均已在真实 CUPS 队列验证；独立 IPP/IPPS 网络打印机仍未验证。
