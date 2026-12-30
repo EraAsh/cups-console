@@ -1116,7 +1116,7 @@ func (s *Server) scanCopy(w http.ResponseWriter, r *http.Request, id string) {
 		writeError(w, http.StatusBadRequest, errors.New("必须选择打印机"))
 		return
 	}
-	req := PrintRequest{Printer: body.Printer, Copies: body.Copies, Color: body.Color, Duplex: body.Duplex, Paper: body.Paper, Orientation: body.Orientation, Scale: body.Scale, ScalePercent: body.ScalePercent, Margins: body.Margins}
+	req := PrintRequest{FileID: id, Printer: body.Printer, Copies: body.Copies, Color: body.Color, Duplex: body.Duplex, Paper: body.Paper, Orientation: body.Orientation, Scale: body.Scale, ScalePercent: body.ScalePercent, Margins: body.Margins}
 	req = normalizePrintRequest(req)
 	if err := validatePrintRequest(req); err != nil {
 		writeError(w, http.StatusBadRequest, err)
