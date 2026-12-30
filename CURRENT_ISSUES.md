@@ -38,6 +38,11 @@
 - 真实 cancel、pause、resume、retry 已在 USB 打印机上验证
 - 容器重启后 Token、队列、任务记录保持
 
+## 浏览器实测发现并修复（2026-12-30 14:05 CST）
+
+- 刷新按钮原来只重载设备与 health，不会刷新能力，而且会清空已选打印机 → 已修：刷新时保留选中打印机并调用 capabilities?refresh=1
+- `/api/v1/devices` 返回的 `device_uri` 带 `?serial=` 参数，序列号泄露 → 已修：devices 输出同样走 `sanitizeDeviceURI`，并加单测
+
 ## 权限复核（2026-12-30 13:40 CST 实测）
 
 逐项从 compose 去掉并在正式环境重建验证（每步：容器 running、restarts=0、`lpstat -r` 正常、队列 `MFC-7360` idle、`/dev/bus/usb/001/002` 可见、health ok、capabilities `source=ipp`）：

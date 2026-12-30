@@ -17,7 +17,9 @@
 - 已统一份数上限：产品上限 99，能力接口返回 `device_max_copies` 与 `effective_max_copies`，旧 `max_copies` 等于有效值；后端与前端均按有效值限制，新增 Go 与 Node 逻辑测试
 - b9659c2 已部署 NAS 正式容器并只读验证：`device_max_copies=9999`、`effective_max_copies=99`、`max_copies=99`、`source=ipp`，容器重启后仍正常
 - 权限复核：逐项去掉 `apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket` 后容器与队列、capabilities 均正常，compose 已移除三项
-- 尚未验证：独立 IPP/IPPS 网络打印机、前端真实浏览器实测（本轮浏览器工具被拦截未执行）、真实彩色/双面输出扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
+- 真实浏览器实测（2026-12-30 14:00 CST）：选 Brother 自动加载 capabilities，状态 idle/source ipp/原因 none；彩色仅黑白、双面仅单面、份数上限 99；能力加载失败提示「能力加载失败：…」并回落保守值（max=1）；390 宽手机布局无横向溢出；任务按钮按状态出现（queued/printing：取消+暂停，paused：取消+继续，unknown：取消+重试，cancelled/failed：重试，completed：无）
+- 已修复：刷新按钮保留选中打印机并刷新能力；`/api/v1/devices` 不再泄露序列号
+- 尚未验证：独立 IPP/IPPS 网络打印机、真实彩色/双面输出、移除宽松权限后的真机打印扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
 
 ## 已实现
 
