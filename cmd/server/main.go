@@ -435,8 +435,8 @@ func validatePrintRequest(request PrintRequest) error {
 	if !validFileID(request.FileID) || request.Printer == "" {
 		return errors.New("必须提供有效文件 ID 和打印机")
 	}
-	if request.Copies < 1 || request.Copies > 99 {
-		return errors.New("份数必须在 1 到 99 之间")
+	if request.Copies < 1 || request.Copies > ProductMaxCopies {
+		return fmt.Errorf("份数必须在 1 到 %d 之间", ProductMaxCopies)
 	}
 	if request.Color != "" && request.Color != "color" && request.Color != "monochrome" {
 		return errors.New("color 只能是 color 或 monochrome")
@@ -488,11 +488,18 @@ func validateAgainstCapabilities(request PrintRequest, cap PrinterCapabilities) 
 			return fmt.Errorf("duplex 参数 %s 不受打印机支持", request.Duplex)
 		}
 	}
-	if cap.MaxCopies <= 0 && request.Copies > 1 {
-		return errors.New("copies 参数能力未知：当前只允许 1 份")
+	effective := cap.EffectiveMaxCopies
+	if effective <= 0 {
+		effective = cap.MaxCopies
 	}
-	if cap.MaxCopies > 0 && request.Copies > cap.MaxCopies {
-		return fmt.Errorf("copies 参数超过打印机上限 %d", cap.MaxCopies)
+	if effective <= 0 {
+		effective = 1
+	}
+	if request.Copies > effective {
+		if cap.DeviceMaxCopies > effective {
+			return fmt.Errorf("份数超过本控制台上限 %d（设备支持 %d 份）", effective, cap.DeviceMaxCopies)
+		}
+		return fmt.Errorf("份数超过打印机上限 %d", effective)
 	}
 	return nil
 }

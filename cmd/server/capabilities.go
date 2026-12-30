@@ -51,6 +51,8 @@ type PrinterCapabilities struct {
 	Resolutions         []Resolution `json:"resolutions"`
 	PrintQualities      []string     `json:"print_qualities"`
 	MaxCopies           int          `json:"max_copies"`
+	DeviceMaxCopies     int          `json:"device_max_copies"`
+	EffectiveMaxCopies  int          `json:"effective_max_copies"`
 	BorderlessSupported *bool        `json:"borderless_supported"`
 	DocumentFormats     []string     `json:"document_formats"`
 	MarkerLevels        []int        `json:"marker_levels"`
@@ -89,6 +91,7 @@ func (c *CUPSClient) GetPrinterCapabilities(ctx context.Context, printer Printer
 	if fallbackErr != nil {
 		capabilities.Source = "unknown"
 		capabilities.FallbackReason = err.Error()
+		applyCopyLimits(&capabilities)
 		return capabilities, fallbackErr
 	}
 	return fallback, nil
@@ -155,6 +158,7 @@ func capabilitiesFromIPP(cap PrinterCapabilities, attrs map[string][]any) Printe
 	if cap.MaxCopies == 0 {
 		cap.MaxCopies = 1
 	}
+	applyCopyLimits(&cap)
 	return cap
 }
 
@@ -192,6 +196,7 @@ func (c *CUPSClient) capabilitiesFromCLI(ctx context.Context, printer Printer, r
 			}
 		}
 	}
+	applyCopyLimits(&cap)
 	return cap, nil
 }
 
@@ -259,6 +264,29 @@ func resolutions(v []any) []Resolution {
 	}
 	return out
 }
+
+// ProductMaxCopies is the console's own hard cap on copies, independent of the
+// device. It exists so a device reporting copies-supported=9999 cannot be used
+// to accidentally queue thousands of pages.
+const ProductMaxCopies = 99
+
+// applyCopyLimits fills device_max_copies/effective_max_copies and keeps the
+// legacy max_copies field equal to the effective (usable) limit.
+func applyCopyLimits(cap *PrinterCapabilities) {
+	if cap.DeviceMaxCopies <= 0 {
+		cap.DeviceMaxCopies = cap.MaxCopies
+	}
+	if cap.DeviceMaxCopies <= 0 {
+		cap.DeviceMaxCopies = 1
+	}
+	effective := cap.DeviceMaxCopies
+	if effective > ProductMaxCopies {
+		effective = ProductMaxCopies
+	}
+	cap.EffectiveMaxCopies = effective
+	cap.MaxCopies = effective
+}
+
 func maxCopies(v []any) int {
 	if len(v) == 0 {
 		return 0

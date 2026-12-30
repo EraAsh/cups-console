@@ -14,6 +14,7 @@
 - 真机未授权 401、不存在 404、非法名称 400；后端按能力拒绝彩色/双面/超份数
 - 容器重启后能力接口与队列仍正常；本轮打印页数 0
 - 正式 compose 复用 `cups-web` 的数据/CUPS 配置/驱动卷，否则会挂到空目录导致 `cupsd exited before readiness`
+- 已统一份数上限：产品上限 99，能力接口返回 `device_max_copies` 与 `effective_max_copies`，旧 `max_copies` 等于有效值；后端与前端均按有效值限制，新增 Go 与 Node 逻辑测试
 - 尚未验证：独立 IPP/IPPS 网络打印机、前端在正式环境的能力联动实测、真实彩色/双面输出扫描、身份证、照片、Office、OpenWrt、ESP32、小程序仍暂停。
 
 ## 已实现
