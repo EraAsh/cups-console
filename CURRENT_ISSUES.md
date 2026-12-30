@@ -67,6 +67,7 @@
 0. ~~份数上限不一致~~ 已修复：产品上限固定 99，能力接口同时返回 `device_max_copies`（设备原始值，如 9999）和 `effective_max_copies`（两者较小值，如 99），旧字段 `max_copies` 等于 effective；后端校验和前端份数上限都用 effective。
 
 1. 独立 IPP/IPPS 网络打印机尚未验证，当前真实验证来自 USB 打印机对应的 CUPS IPP 服务。
+1.1 真机打印已验证：单张 A4 中文水印测试页（job MFC-7360-8，completed，ipp）。移除 apparmor/udev/dbus 之后的首张真机打印即为该任务，结果正常。
 2. 真实双面与彩色输出未验证，取决于打印机能力。
 3. Token 存 localStorage，正式版本需服务端会话。
 4. JSON 文件存储，长期需 SQLite。
