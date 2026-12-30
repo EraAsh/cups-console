@@ -29,6 +29,11 @@ const (
 	ippTagEnd           byte = 0x03
 )
 
+type ippInvalidValue struct {
+	Tag    byte
+	Length int
+}
+
 type ippAttribute struct {
 	name  string
 	tag   byte
@@ -144,8 +149,11 @@ func makeIPPResponse(status uint16, attrs []ippAttribute) []byte {
 	_ = binary.Write(&b, binary.BigEndian, status)
 	_ = binary.Write(&b, binary.BigEndian, uint32(1))
 	b.WriteByte(0x02)
+	previousName := ""
 	for _, attr := range attrs {
-		writeIPPAttribute(&b, attr, true)
+		withName := attr.name != previousName
+		writeIPPAttribute(&b, attr, withName)
+		previousName = attr.name
 	}
 	b.WriteByte(ippTagEnd)
 	return b.Bytes()
@@ -303,11 +311,20 @@ func decodeIPPValue(tag byte, value []byte) any {
 	if tag == ippTagBoolean && len(value) == 1 {
 		return value[0] != 0
 	}
+	if tag == ippTagBoolean {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
+	}
 	if tag == ippTagInteger && len(value) == 4 {
 		return int(int32(binary.BigEndian.Uint32(value)))
 	}
+	if tag == ippTagInteger {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
+	}
 	if tag == ippTagEnum && len(value) == 4 {
 		return binary.BigEndian.Uint32(value)
+	}
+	if tag == ippTagEnum {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
 	}
 	if tag == ippTagDateTime && len(value) == 11 {
 		year := int(binary.BigEndian.Uint16(value[:2]))
@@ -318,6 +335,9 @@ func decodeIPPValue(tag byte, value []byte) any {
 		}
 		return time.Date(year, time.Month(value[2]), int(value[3]), int(value[4]), int(value[5]), int(value[6]), 0, time.FixedZone("IPP", offset))
 	}
+	if tag == ippTagDateTime {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
+	}
 	if tag == ippTagResolution && len(value) == 9 {
 		unit := "dpi"
 		if value[8] == 4 {
@@ -325,8 +345,14 @@ func decodeIPPValue(tag byte, value []byte) any {
 		}
 		return ippResolution{X: int(int32(binary.BigEndian.Uint32(value[:4]))), Y: int(int32(binary.BigEndian.Uint32(value[4:8]))), Unit: unit}
 	}
+	if tag == ippTagResolution {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
+	}
 	if tag == ippTagRange && len(value) == 8 {
 		return ippRange{Min: int(int32(binary.BigEndian.Uint32(value[:4]))), Max: int(int32(binary.BigEndian.Uint32(value[4:8])))}
+	}
+	if tag == ippTagRange {
+		return ippInvalidValue{Tag: tag, Length: len(value)}
 	}
 	if tag == ippTagCollection {
 		return value

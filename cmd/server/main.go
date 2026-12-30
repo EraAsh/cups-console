@@ -488,6 +488,9 @@ func validateAgainstCapabilities(request PrintRequest, cap PrinterCapabilities) 
 			return fmt.Errorf("duplex 参数 %s 不受打印机支持", request.Duplex)
 		}
 	}
+	if cap.MaxCopies <= 0 && request.Copies > 1 {
+		return errors.New("copies 参数能力未知：当前只允许 1 份")
+	}
 	if cap.MaxCopies > 0 && request.Copies > cap.MaxCopies {
 		return fmt.Errorf("copies 参数超过打印机上限 %d", cap.MaxCopies)
 	}
@@ -495,12 +498,12 @@ func validateAgainstCapabilities(request PrintRequest, cap PrinterCapabilities) 
 }
 
 func (s *Server) cachedCapabilities(ctx context.Context, printer Printer, refresh bool) (PrinterCapabilities, error) {
-	if s.capabilities == nil {
-		s.capabilities = make(map[string]capabilityCacheEntry)
-	}
 	const ttl = 30 * time.Second
 	s.capMu.Lock()
 	defer s.capMu.Unlock()
+	if s.capabilities == nil {
+		s.capabilities = make(map[string]capabilityCacheEntry)
+	}
 	if !refresh {
 		if entry, ok := s.capabilities[printer.Name]; ok && time.Now().Before(entry.expiresAt) {
 			return entry.value, nil
