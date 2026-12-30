@@ -215,6 +215,9 @@ func (s *Server) devices(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, err)
 		return
 	}
+	for i := range devices {
+		devices[i].DeviceURI = sanitizeDeviceURI(devices[i].DeviceURI)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"devices": devices})
 }
 
