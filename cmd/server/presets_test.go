@@ -192,13 +192,13 @@ func TestLegacyJobLoadsWithSafeDefaults(t *testing.T) {
 	}
 }
 
-func TestWatermarkValidSyntaxStillBlockedAtPrint(t *testing.T) {
-	req := PrintRequest{Watermark: &Watermark{Text: "内部", Angle: 30, Opacity: 0.2, FontSize: 40}}
+func TestWatermarkSyntaxAndUnsupportedTXT(t *testing.T) {
+	req := PrintRequest{Watermark: &Watermark{Text: "内部资料", Angle: 30, Opacity: 0.2, FontSize: 40}}
 	if err := validateOptionSyntax(req); err != nil {
 		t.Fatal(err)
 	}
-	// 打印阶段对 watermark 一律 400（仅预览），错误文案由 handlers 保证
-	if !strings.Contains(watermarkPrintUnsupportedError().Error(), "watermark") {
-		t.Fatalf("unexpected watermark error text: %v", watermarkPrintUnsupportedError())
+	s := newTestServer(t)
+	if _, _, err := s.preparePrintFile(context.Background(), "/tmp/x.txt", "notes.txt", req.Watermark); err == nil {
+		t.Fatal("TXT watermark should be rejected")
 	}
 }

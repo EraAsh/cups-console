@@ -323,10 +323,12 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	if request.Watermark != nil {
-		writeError(w, http.StatusBadRequest, watermarkPrintUnsupportedError())
+	printPath, cleanupPrint, err := s.preparePrintFile(r.Context(), file.Path, file.Filename, request.Watermark)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	defer cleanupPrint()
 	jobID, err := newID()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -341,7 +343,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	cupsJobID, err := s.cups.Print(r.Context(), file.Path, request)
+	cupsJobID, err := s.cups.Print(r.Context(), printPath, request)
 	if err != nil {
 		job.Status = JobFailed
 		job.Error = err.Error()
@@ -415,7 +417,16 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 			Paper: job.Paper, CustomPaper: job.CustomPaper, PaperType: job.PaperType, Tray: job.Tray,
 			Orientation: job.Orientation, Scale: job.Scale, ScalePercent: job.ScalePercent,
 			PageRanges: job.PageRanges, Margins: job.Margins, Watermark: job.Watermark, Preset: job.Preset}
-		cupsJobID, err := s.cups.Print(ctx, file.Path, req)
+		printPath, cleanupPrint, prepErr := s.preparePrintFile(ctx, file.Path, file.Filename, job.Watermark)
+		if prepErr != nil {
+			job.Status = JobFailed
+			job.Error = prepErr.Error()
+			job.UpdatedAt = nowUTC()
+			_ = s.jobs.Update(*job)
+			return prepErr
+		}
+		defer cleanupPrint()
+		cupsJobID, err := s.cups.Print(ctx, printPath, req)
 		if err != nil {
 			job.Status = JobFailed
 			job.Error = err.Error()

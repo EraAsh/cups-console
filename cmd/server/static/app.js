@@ -248,7 +248,6 @@ $('#file').addEventListener('change',async e=>{
 
 $('#print').addEventListener('click',async()=>{
   if(!state.file)return;const msg=$('#message');
-  if($('#wm-enable').checked){msg.textContent='水印目前仅支持预览，打印前请关闭水印';return}
   if(!state.fileId){msg.textContent='文件尚未上传完成';return}
   const body={file_id:state.fileId,printer:$('#printer').value,...collectOptions()};
   msg.textContent='提交中…';$('#print').disabled=true;
