@@ -14,21 +14,117 @@
     </header>
     <section class="grid">
       <article class="card upload-card">
-        <h2>打印文件</h2>
-        <p class="muted">当前 MVP 支持 PDF 和常见图片，文件先上传后提交打印。</p>
+        <h2>普通文档打印</h2>
+        <p class="muted">PDF 和常见图片，文件先上传后提交打印。</p>
         <label class="dropzone" for="file"><span>选择文件</span><small>最大 50 MB</small></label>
         <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt">
         <div id="file-info" class="file-info hidden"></div>
         <label>API Token<input id="token" type="password" placeholder="填写 data/api-token 中的令牌"><button id="save-token" class="ghost" type="button">保存令牌</button></label>
         <label>打印机<select id="printer"><option value="">加载中…</option></select></label>
-        <div class="row"><label>份数<input id="copies" type="number" min="1" max="99" value="1"></label><label>颜色<select id="color"><option value="color">彩色</option><option value="monochrome">黑白</option></select></label></div>
-        <label>双面<select id="duplex"><option value="none">单面</option><option value="long-edge">双面（长边）</option><option value="short-edge">双面（短边）</option></select></label>
+        <div id="capability-status" class="sub"></div>
+
+        <fieldset>
+          <legend>纸张</legend>
+          <label>纸张尺寸<select id="paper"></select></label>
+          <div id="paper-info" class="sub"></div>
+          <div id="custom-paper" class="row hidden">
+            <label>宽<input id="custom-width" type="number" min="0" step="0.1"></label>
+            <label>高<input id="custom-height" type="number" min="0" step="0.1"></label>
+            <label>单位<select id="custom-unit"><option value="mm">mm</option><option value="inch">inch</option></select></label>
+          </div>
+          <div class="row">
+            <label>纸张类型<select id="paper-type"><option value="">设备默认</option></select></label>
+            <label>纸盒<select id="tray"><option value="">设备默认</option></select></label>
+          </div>
+          <div class="row">
+            <button id="save-paper-preset" class="ghost" type="button">保存纸张预设</button>
+            <select id="paper-preset"><option value="">纸张预设</option></select>
+            <button id="delete-paper-preset" class="ghost" type="button">删除</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>方向与缩放</legend>
+          <div class="row">
+            <label>方向<select id="orientation"><option value="portrait">纵向</option><option value="landscape">横向</option><option value="auto">自动</option></select></label>
+            <label>缩放<select id="scale"><option value="actual">实际大小 100%</option><option value="fit">适合页面</option><option value="custom">自定义百分比</option></select></label>
+            <label>百分比<input id="scale-percent" type="number" min="10" max="400" value="100" disabled></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>页码范围</legend>
+          <div class="row">
+            <label>范围<select id="page-mode"><option value="all">全部</option><option value="single">单页</option><option value="range">范围</option><option value="odd">奇数页</option><option value="even">偶数页</option></select></label>
+            <label>起始<input id="page-from" type="number" min="1" value="1" disabled></label>
+            <label>结束<input id="page-to" type="number" min="1" value="1" disabled></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>边距</legend>
+          <div class="row">
+            <label>方式<select id="margin-mode"><option value="default">默认边距</option><option value="custom">自定义</option><option value="none">无边距</option></select></label>
+            <label>上<input id="margin-top" type="number" min="0" max="100" step="0.5" value="10" disabled></label>
+            <label>下<input id="margin-bottom" type="number" min="0" max="100" step="0.5" value="10" disabled></label>
+            <label>左<input id="margin-left" type="number" min="0" max="100" step="0.5" value="15" disabled></label>
+            <label>右<input id="margin-right" type="number" min="0" max="100" step="0.5" value="15" disabled></label>
+          </div>
+          <div id="margin-hint" class="sub"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>水印（仅预览，打印暂不支持）</legend>
+          <div class="row">
+            <label class="check"><input id="wm-enable" type="checkbox">开启</label>
+            <label>文字<input id="wm-text" type="text" maxlength="40" value="内部资料"></label>
+          </div>
+          <div class="row">
+            <label>位置<select id="wm-position"><option value="center">居中</option><option value="top-left">左上</option><option value="top-right">右上</option><option value="bottom-left">左下</option><option value="bottom-right">右下</option></select></label>
+            <label>角度<input id="wm-angle" type="number" min="-90" max="90" value="45"></label>
+            <label>透明度<input id="wm-opacity" type="number" min="0.05" max="0.6" step="0.05" value="0.15"></label>
+            <label>字号<input id="wm-size" type="number" min="8" max="96" value="48"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>份数与颜色</legend>
+          <div class="row"><label>份数<input id="copies" type="number" min="1" max="99" value="1"></label><label>颜色<select id="color"><option value="color">彩色</option><option value="monochrome">黑白</option></select></label></div>
+          <label>双面<select id="duplex"><option value="none">单面</option><option value="long-edge">双面（长边）</option><option value="short-edge">双面（短边）</option></select></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>打印预设</legend>
+          <div class="row">
+            <label>预设<select id="preset"><option value="">选择预设</option></select></label>
+            <label>名称<input id="preset-name" type="text" maxlength="40" placeholder="预设名称"></label>
+            <button id="save-preset" class="ghost" type="button">保存</button>
+            <button id="delete-preset" class="ghost" type="button">删除</button>
+          </div>
+        </fieldset>
+
         <button id="print" class="primary" disabled>上传并打印</button>
         <p id="message" class="message"></p>
       </article>
+
+      <article class="card preview-card">
+        <h2>预览</h2>
+        <div id="preview-info" class="sub">选择文件后显示</div>
+        <div class="preview-nav">
+          <button id="preview-prev" class="ghost" type="button">上一页</button>
+          <span id="preview-page">- / -</span>
+          <button id="preview-next" class="ghost" type="button">下一页</button>
+        </div>
+        <div id="preview-stage">
+          <div id="preview-paper">
+            <img id="preview-img" alt="预览" class="hidden">
+            <div id="preview-watermark" class="hidden"></div>
+          </div>
+        </div>
+      </article>
+
       <article class="card">
         <div class="card-heading"><h2>设备状态</h2><button id="refresh" class="ghost">刷新</button></div>
-        <div id="capability-status" class="sub"></div>
         <div id="devices" class="device-list"></div>
       </article>
       <article class="card jobs-card">

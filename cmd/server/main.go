@@ -25,13 +25,15 @@ import (
 var staticFiles embed.FS
 
 type Server struct {
-	config       Config
-	jobs         *JobStore
-	files        *FileStore
-	cups         *CUPSClient
-	syncMu       sync.Mutex
-	capMu        sync.Mutex
-	capabilities map[string]capabilityCacheEntry
+	config            Config
+	jobs              *JobStore
+	files             *FileStore
+	presetsStore      *PresetStore
+	paperPresetsStore *PaperPresetStore
+	cups              *CUPSClient
+	syncMu            sync.Mutex
+	capMu             sync.Mutex
+	capabilities      map[string]capabilityCacheEntry
 }
 
 type capabilityCacheEntry struct {
@@ -65,7 +67,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	server := &Server{config: config, jobs: jobs, files: files, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
+	presetsStore, err := NewPresetStore(filepath.Join(config.DataDir, "presets.json"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	paperPresetsStore, err := NewPaperPresetStore(filepath.Join(config.DataDir, "paper-presets.json"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	server := &Server{config: config, jobs: jobs, files: files, presetsStore: presetsStore, paperPresetsStore: paperPresetsStore, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
 
 	httpServer := &http.Server{
 		Addr:              config.Addr,
@@ -159,6 +169,18 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.getJob(w, r)
 	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/print-jobs/"):
 		s.controlJob(w, r)
+	case r.Method == http.MethodGet && (r.URL.Path == "/api/v1/presets" || strings.HasPrefix(r.URL.Path, "/api/v1/presets/")):
+		s.presets(w, r)
+	case (r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, "/api/v1/presets/"):
+		s.presets(w, r)
+	case r.Method == http.MethodGet && (r.URL.Path == "/api/v1/paper-presets" || strings.HasPrefix(r.URL.Path, "/api/v1/paper-presets/")):
+		s.paperPresets(w, r)
+	case (r.Method == http.MethodPut || r.Method == http.MethodPost || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, "/api/v1/paper-presets/"):
+		s.paperPresets(w, r)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview/info"):
+		s.previewInfo(w, r)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/files/") && strings.HasSuffix(r.URL.Path, "/preview"):
+		s.previewPage(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -264,6 +286,14 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New("请求 JSON 格式错误或包含未知字段"))
 		return
 	}
+	if request.Preset != "" {
+		stored, ok := s.presetsStore.Get(request.Preset)
+		if !ok {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("preset 预设不存在：%s", request.Preset))
+			return
+		}
+		request = applyPreset(request, stored.Options)
+	}
 	if err := validatePrintRequest(request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -293,13 +323,20 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if request.Watermark != nil {
+		writeError(w, http.StatusBadRequest, watermarkPrintUnsupportedError())
+		return
+	}
 	jobID, err := newID()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	now := nowUTC()
-	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies, Color: request.Color, Duplex: request.Duplex}
+	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies, Color: request.Color, Duplex: request.Duplex,
+		Paper: request.Paper, CustomPaper: request.CustomPaper, PaperType: request.PaperType, Tray: request.Tray,
+		Orientation: request.Orientation, Scale: request.Scale, ScalePercent: request.ScalePercent,
+		PageRanges: request.PageRanges, Margins: request.Margins, Watermark: request.Watermark, Preset: request.Preset}
 	if err := s.jobs.Add(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -374,7 +411,11 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 		job.Status = JobSubmitting
 		job.Error = ""
 		job.UpdatedAt = nowUTC()
-		cupsJobID, err := s.cups.Print(ctx, file.Path, PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies, Color: job.Color, Duplex: job.Duplex})
+		req := PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies, Color: job.Color, Duplex: job.Duplex,
+			Paper: job.Paper, CustomPaper: job.CustomPaper, PaperType: job.PaperType, Tray: job.Tray,
+			Orientation: job.Orientation, Scale: job.Scale, ScalePercent: job.ScalePercent,
+			PageRanges: job.PageRanges, Margins: job.Margins, Watermark: job.Watermark, Preset: job.Preset}
+		cupsJobID, err := s.cups.Print(ctx, file.Path, req)
 		if err != nil {
 			job.Status = JobFailed
 			job.Error = err.Error()
@@ -447,7 +488,7 @@ func validatePrintRequest(request PrintRequest) error {
 	if request.Duplex != "" && request.Duplex != "none" && request.Duplex != "long-edge" && request.Duplex != "short-edge" {
 		return errors.New("duplex 参数无效")
 	}
-	return nil
+	return validateOptionSyntax(request)
 }
 
 func normalizePrintRequest(request PrintRequest) PrintRequest {
@@ -497,6 +538,9 @@ func validateAgainstCapabilities(request PrintRequest, cap PrinterCapabilities) 
 	}
 	if effective <= 0 {
 		effective = 1
+	}
+	if err := validateOptionsAgainstCapabilities(request, cap); err != nil {
+		return err
 	}
 	if request.Copies > effective {
 		if cap.DeviceMaxCopies > effective {

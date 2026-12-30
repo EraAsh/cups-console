@@ -142,11 +142,30 @@ func parseLPStatOutput(output string) []Printer {
 }
 
 type PrintRequest struct {
-	FileID  string `json:"file_id"`
-	Printer string `json:"printer"`
-	Copies  int    `json:"copies"`
-	Color   string `json:"color"`
-	Duplex  string `json:"duplex"`
+	FileID       string       `json:"file_id"`
+	Printer      string       `json:"printer"`
+	Copies       int          `json:"copies"`
+	Color        string       `json:"color"`
+	Duplex       string       `json:"duplex"`
+	Paper        string       `json:"paper,omitempty"`
+	CustomPaper  *CustomPaper `json:"custom_paper,omitempty"`
+	PaperType    string       `json:"paper_type,omitempty"`
+	Tray         string       `json:"tray,omitempty"`
+	Orientation  string       `json:"orientation,omitempty"`
+	Scale        string       `json:"scale,omitempty"`
+	ScalePercent int          `json:"scale_percent,omitempty"`
+	PageRanges   string       `json:"page_ranges,omitempty"`
+	Margins      *Margins     `json:"margins,omitempty"`
+	Watermark    *Watermark   `json:"watermark,omitempty"`
+	Preset       string       `json:"preset,omitempty"`
+}
+
+// Options returns the option-only subset (used to persist and retry jobs).
+func (r PrintRequest) Options() PrintRequest {
+	out := r
+	out.FileID = ""
+	out.Printer = ""
+	return out
 }
 
 var cupsJobPattern = regexp.MustCompile(`request id is ([^ ]+)`)
@@ -167,6 +186,7 @@ func (c *CUPSClient) Print(parent context.Context, path string, request PrintReq
 	if request.Duplex == "short-edge" {
 		args = append(args, "-o", "sides=two-sided-short-edge")
 	}
+	args = append(args, printOptionArgs(request)...)
 	args = append(args, path)
 	output, err := c.runner.Run(ctx, "lp", args...)
 	if err != nil {
