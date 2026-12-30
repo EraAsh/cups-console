@@ -28,7 +28,7 @@
 - 纸张：使用 capabilities 的真实纸张（名称/宽/高/mm），默认设备默认纸张；自定义纸张支持 mm/inch 自动换算，50–1200 mm 限制，按设备纸张范围校验
 - 纸张类型、纸盒：仅允许 capabilities 返回值，未返回时明确提示未知
 - 方向（纵向/横向/自动）、缩放（100%/适合页面/自定义 10–400%）、页码范围（全部/单页/范围/奇数/偶数）、边距（默认/自定义 mm/无边距需设备支持）
-- 水印参数校验与预览叠加（打印暂不支持，见 CURRENT_ISSUES）
+- 水印：参数校验 + 预览叠加 + 真正打印（提交前用 Pillow 叠加中文水印生成临时 PDF/PNG，原文件不覆盖，打印后清理；TXT 不支持水印；PDF 最多 50 页）
 - 打印预设与纸张预设：GET/PUT/DELETE `/api/v1/presets`、`/api/v1/paper-presets`，JSON 持久化，重启保留
 - 新接口：`GET /api/v1/files/{id}/preview/info`、`GET /api/v1/files/{id}/preview?page=N`（需 Token，PDF 页数/页面尺寸/缩略图，图片像素尺寸）
 - 任务记录保存全部纸张参数，retry 复用；旧 jobs.json 兼容

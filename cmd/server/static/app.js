@@ -255,7 +255,6 @@ $('#print').addEventListener('click',async()=>{
 });
 
 $('#refresh').onclick=async()=>{await loadDevices();health();if($('#printer').value)await loadCapabilities(true)};
-$('#jobs-refresh').onclick=loadJobs;
 $('#printer').onchange=()=>loadCapabilities();
 
 ['#paper','#custom-width','#custom-height','#custom-unit'].forEach(id=>$(id).addEventListener('change',updatePaperUI));
