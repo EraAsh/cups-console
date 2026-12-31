@@ -1,5 +1,9 @@
 # CUPS 打印控制台 MVP
 
+## OpenWrt 轻量版
+
+[OpenWrt 轻量版](docs/openwrt.md)：四架构静态 Go 程序、内嵌页面、procd、UCI 和 LuCI。完整版 Docker 保留 Office、OCR 和图像处理，不要把 NAS 镜像装到路由器。
+
 ## Office 文档
 
 普通打印可选择 DOC、DOCX、XLS、XLSX、PPT、PPTX，先生成 PDF 预览再打印。Excel 可填写 A1:F30 仅打印首表指定范围，留空沿用原设置；支持横纵方向、适应一页。

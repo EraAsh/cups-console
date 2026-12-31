@@ -1,5 +1,9 @@
 # cups-console 当前问题清单
 
+## OpenWrt 轻量版
+
+OpenWrt 包面向 opkg；LuCI 依赖 luci-compat。尚需目标硬件实装验证，尤其是 CUPS 客户端可用性、SANE PNG、闪存空间和并发内存。
+
 ## Office 文档
 
 字体替换和分页可能与原生 Office 不同；请核对 PDF 预览。加密、带宏和异常结构文档可能被拒绝。OCR 对侧转扫描件不可靠，金额日期请核对原件。
