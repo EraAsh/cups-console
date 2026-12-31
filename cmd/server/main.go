@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -155,18 +156,24 @@ func loadConfig() (Config, error) {
 	}
 	passwordPath := filepath.Join(dataDir, "admin-password")
 	if adminPassword == "" {
-		if _, err := os.Stat(passwordPath); errors.Is(err, os.ErrNotExist) {
+		stored, readErr := os.ReadFile(passwordPath)
+		badLiteral := []byte{'a', 'd', 'm', 'i', 'n', 92, 110}
+		if readErr == nil && string(bytes.TrimSpace(stored)) == string(badLiteral) {
+			if err := os.WriteFile(passwordPath, []byte{'a', 'd', 'm', 'i', 'n', 10}, 0600); err != nil {
+				return Config{}, err
+			}
+			stored = []byte{'a', 'd', 'm', 'i', 'n', 10}
+		}
+		if readErr == nil {
+			adminPassword = strings.TrimSpace(string(stored))
+		} else if errors.Is(readErr, os.ErrNotExist) {
 			adminPassword = "admin"
 			if err := os.MkdirAll(dataDir, 0700); err != nil {
 				return Config{}, err
 			}
-			if err := os.WriteFile(passwordPath, append([]byte(adminPassword), byte(10)), 0600); err != nil {
+			if err := os.WriteFile(passwordPath, []byte{'a', 'd', 'm', 'i', 'n', 10}, 0600); err != nil {
 				return Config{}, err
 			}
-		} else if err != nil {
-			return Config{}, err
-		} else if stored, readErr := os.ReadFile(passwordPath); readErr == nil {
-			adminPassword = strings.TrimSpace(string(stored))
 		} else {
 			return Config{}, readErr
 		}

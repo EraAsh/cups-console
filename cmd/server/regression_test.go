@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -318,6 +319,18 @@ func TestIDCardFrontBackScanAndPrint(t *testing.T) {
 
 func TestSessionCookieLoginAndAccess(t *testing.T) {
 	s := newTestServer(t)
+	if _, err := os.Stat(filepath.Join(s.config.DataDir, "admin-password")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected seed file: %v", err)
+	}
+	t.Setenv("CUPS_CONSOLE_API_TOKEN", "test-token")
+	t.Setenv("CUPS_CONSOLE_DATA_DIR", s.config.DataDir)
+	if _, err := loadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	seed, err := os.ReadFile(filepath.Join(s.config.DataDir, "admin-password"))
+	if err != nil || string(seed) != string([]byte{'a', 'd', 'm', 'i', 'n', 10}) {
+		t.Fatalf("admin seed is incorrect: %q %v", seed, err)
+	}
 	s.config.AdminUser = "admin"
 	s.config.AdminPassword = "admin"
 	body := bytes.NewBufferString(`{"token":"wrong"}`)
