@@ -1,5 +1,9 @@
 # 架构设计
 
+## Office 文档
+
+普通上传按扩展名分流至 LibreOffice 无界面转换，独立临时配置、禁止宏及链接更新、串行执行，输入最多 20 MiB、输出最多 200 页、转换限时 50 秒。源文件请求结束时清理，PDF 30 分钟到期，沿用普通打印权限、预览及能力校验。
+
 ## 照片和发票打印
 
 认证后向 `/api/v1/photos/prepare` 或 `/api/v1/invoices/prepare` 发送 multipart：重复 `file` 加单个 `options` JSON。Go 限制字节和并发，照片由 Pillow 解码、Go 写入 PDF；发票由隔离的短期进程使用 Pillow、Poppler 和受限 OFD 解析器，按需调用 Tesseract。返回 file_id 与 preview_url，OCR 结果仅随响应返回。预览和 `/api/v1/print-jobs` 共用同一文件，后端锁定版式并核验设备能力。原件请求结束即清理，生成文件使用通用名称、私有权限，保留期 30 分钟，定期清理。
