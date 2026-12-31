@@ -49,6 +49,8 @@ type Config struct {
 	DataDir       string
 	MaxUpload     int64
 	APIToken      string
+	AdminUser     string
+	AdminPassword string
 	CUPSQueryWait time.Duration
 	CUPSPrintWait time.Duration
 	SyncInterval  time.Duration
@@ -146,7 +148,31 @@ func loadConfig() (Config, error) {
 	if token == "" {
 		return Config{}, errors.New("API Token 不能为空")
 	}
-	return Config{Addr: addr, DataDir: dataDir, MaxUpload: 50 << 20, APIToken: token, CUPSQueryWait: 5 * time.Second, CUPSPrintWait: 30 * time.Second, SyncInterval: 4 * time.Second}, nil
+	adminUser := strings.TrimSpace(os.Getenv("CUPS_CONSOLE_ADMIN_USER"))
+	adminPassword := os.Getenv("CUPS_CONSOLE_ADMIN_PASSWORD")
+	if adminUser == "" {
+		adminUser = "admin"
+	}
+	if adminPassword == "" {
+		passwordPath := filepath.Join(dataDir, "admin-password")
+		if stored, readErr := os.ReadFile(passwordPath); readErr == nil {
+			adminPassword = strings.TrimSpace(string(stored))
+		} else if errors.Is(readErr, os.ErrNotExist) {
+			adminPassword = "admin"
+			if err := os.MkdirAll(dataDir, 0700); err != nil {
+				return Config{}, err
+			}
+			if err := os.WriteFile(passwordPath, []byte(adminPassword+"\\n"), 0600); err != nil {
+				return Config{}, err
+			}
+		} else {
+			return Config{}, readErr
+		}
+	}
+	if adminPassword == "" {
+		return Config{}, errors.New("管理员密码不能为空")
+	}
+	return Config{Addr: addr, DataDir: dataDir, MaxUpload: 50 << 20, APIToken: token, AdminUser: adminUser, AdminPassword: adminPassword, CUPSQueryWait: 5 * time.Second, CUPSPrintWait: 30 * time.Second, SyncInterval: 4 * time.Second}, nil
 }
 
 func (s *Server) routes() http.Handler {
@@ -155,6 +181,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
 	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)
 	mux.Handle("GET /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionStatus)))
+	mux.Handle("POST /api/v1/session/password", s.authMiddleware(http.HandlerFunc(s.sessionPasswordChange)))
 	mux.Handle("DELETE /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionDelete)))
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.api)))
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))

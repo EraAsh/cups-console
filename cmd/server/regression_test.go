@@ -318,6 +318,8 @@ func TestIDCardFrontBackScanAndPrint(t *testing.T) {
 
 func TestSessionCookieLoginAndAccess(t *testing.T) {
 	s := newTestServer(t)
+	s.config.AdminUser = "admin"
+	s.config.AdminPassword = "admin"
 	body := bytes.NewBufferString(`{"token":"wrong"}`)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/session", body)
@@ -326,12 +328,38 @@ func TestSessionCookieLoginAndAccess(t *testing.T) {
 		t.Fatalf("bad token status=%d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/session", strings.NewReader(`{"username":"admin","password":"admin"}`))
+	s.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin login status=%d", rec.Code)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].HttpOnly {
+		t.Fatalf("admin cookies=%+v", cookies)
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/session/password", strings.NewReader(`{"current_password":"admin","new_password":"a-long-test-password"}`))
+	req.AddCookie(cookies[0])
+	s.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("password change status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(s.config.DataDir, "admin-password")); err != nil || strings.TrimSpace(string(got)) != "a-long-test-password" {
+		t.Fatalf("password not persisted: %q %v", got, err)
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/session", strings.NewReader(`{"username":"admin","password":"a-long-test-password"}`))
+	s.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("new password login status=%d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/session", strings.NewReader(`{"token":"secret"}`))
 	s.routes().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login status=%d body=%s", rec.Code, rec.Body.String())
 	}
-	cookies := rec.Result().Cookies()
+	cookies = rec.Result().Cookies()
 	if len(cookies) != 1 || !cookies[0].HttpOnly {
 		t.Fatalf("cookies=%+v", cookies)
 	}

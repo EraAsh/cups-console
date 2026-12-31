@@ -8,6 +8,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -93,15 +95,20 @@ func (s *Server) sessionCookie(w http.ResponseWriter, r *http.Request, id string
 
 func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Token string `json:"token"`
+		Token    string `json:"token"`
+		Username string `json:"username"`
+		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, errors.New("登录请求格式错误"))
 		return
 	}
 	token := strings.TrimSpace(body.Token)
-	if subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) != 1 {
-		writeError(w, http.StatusUnauthorized, errors.New("Token 无效"))
+	tokenOK := token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) == 1
+	userOK := s.config.AdminUser != "" && s.config.AdminPassword != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(body.Username)), []byte(s.config.AdminUser)) == 1
+	passOK := s.config.AdminPassword != "" && subtle.ConstantTimeCompare([]byte(body.Password), []byte(s.config.AdminPassword)) == 1
+	if !tokenOK && !(userOK && passOK) {
+		writeError(w, http.StatusUnauthorized, errors.New("用户名或密码错误"))
 		return
 	}
 	id, exp, err := s.sessionMgr().create()
@@ -115,6 +122,48 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) sessionStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session": true})
+}
+
+func (s *Server) sessionPasswordChange(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Current string `json:"current_password"`
+		New     string `json:"new_password"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body); err != nil || len(body.New) < 12 || len(body.New) > 256 {
+		writeError(w, http.StatusBadRequest, errors.New("新密码长度须为 12 到 256 字符"))
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(body.Current), []byte(s.config.AdminPassword)) != 1 {
+		writeError(w, http.StatusUnauthorized, errors.New("当前密码错误"))
+		return
+	}
+	if s.config.DataDir == "" {
+		writeError(w, http.StatusInternalServerError, errors.New("密码存储目录不可用"))
+		return
+	}
+	path := filepath.Join(s.config.DataDir, "admin-password")
+	tmp, err := os.CreateTemp(s.config.DataDir, ".admin-password-*")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, errors.New("无法更新密码"))
+		return
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if err = tmp.Chmod(0600); err == nil {
+		_, err = tmp.WriteString(body.New + "\n")
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmpPath, path)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, errors.New("无法更新密码"))
+		return
+	}
+	s.config.AdminPassword = body.New
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *Server) sessionDelete(w http.ResponseWriter, r *http.Request) {
