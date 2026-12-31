@@ -40,7 +40,7 @@ async function submit(){
 <div class="form-grid sheets">
 <form class="panel" @submit.prevent="prepare"><fieldset :disabled="busy"><h3>{{photo?'照片与拼版':'发票与版面'}}</h3>
 <div class="actions"><label class="secondary pick">{{photo?'选择照片':'选择发票'}}<input type="file" multiple :accept="photo?'.jpg,.jpeg,.png,.webp,.heic,.heif':'.pdf,.ofd,.jpg,.jpeg,.png,.webp'" @change="pick"></label><label class="secondary pick">拍照<input type="file" capture="environment" accept="image/*" @change="pick"></label><button type="button" class="link" :disabled="!files.length" @click="files=[]">清空</button></div>
-<small>{{photo?'支持 JPG、PNG、WebP，每张最多 12 MB。单张可重复拼版。':'按选择顺序排版，最多 10 页。支持 PDF、图片和简单图文 OFD。自动裁白边，请核对内容。'}}</small>
+<small>{{photo?'支持 JPG、PNG、WebP，每张最多 12 MB。单张可重复拼版。HEIC 请在相册中先导出为 JPG。':'按选择顺序排版，最多 10 页。支持 PDF、图片和简单图文 OFD。复杂 OFD 请用原阅读器导出 PDF。自动裁白边，请核对内容。'}}</small>
 <ol><li v-for="(file,i) in files" :key="i">{{file.name}} <button type="button" class="link" @click="files=files.filter((_,k)=>k!==i)">移除</button></li></ol>
 <div class="field-row"><label>纸张尺寸<select v-model="settings.paper"><option>A4</option><option>A5</option><template v-if="photo"><option v-for="n in [3,4,5,6,7,8]" :key="n" :value="String(n)">{{n}} 寸</option><option value="custom">自定义</option></template></select></label>
 <label>每页张数<select v-model.number="settings.n"><option v-for="n in photo?[1,2,4,6,9]:settings.paper==='A4'?[1,2]:[1]" :key="n" :value="n">{{n}} 张</option></select></label></div>
