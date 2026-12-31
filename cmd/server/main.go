@@ -35,6 +35,7 @@ type Server struct {
 	scanJobs          *scanJobState
 	sessOnce          sync.Once
 	sessions          *sessionStore
+	esp               espRegistry
 }
 
 type capabilityCacheEntry struct {
@@ -194,6 +195,7 @@ func (s *Server) routes() http.Handler {
 		return s.lightRoutes()
 	}
 	mux := http.NewServeMux()
+	s.espRoutes(mux)
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
 	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)
@@ -430,6 +432,10 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("文件不存在或已过期"))
 		return
 	}
+	s.submitStoredJob(w, r, request, file, "", "")
+}
+
+func (s *Server) submitStoredJob(w http.ResponseWriter, r *http.Request, request PrintRequest, file StoredFile, jobID, owner string) {
 	if file.Photo != nil {
 		if err := file.Photo.lockRequest(&request); err != nil {
 			writeError(w, http.StatusBadRequest, err)
@@ -462,13 +468,15 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer cleanupPrint()
-	jobID, err := newID()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
+	if jobID == "" {
+		jobID, err = newID()
+		if err != nil {
+			writeError(w, 500, err)
+			return
+		}
 	}
 	now := nowUTC()
-	job := Job{ID: jobID, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies, Color: request.Color, Duplex: request.Duplex,
+	job := Job{ID: jobID, RelayOwner: owner, FileID: file.ID, Filename: file.Filename, Printer: request.Printer, Status: JobSubmitting, CreatedAt: now, SubmittedAt: now, UpdatedAt: now, Copies: request.Copies, Color: request.Color, Duplex: request.Duplex,
 		Paper: request.Paper, CustomPaper: request.CustomPaper, PaperType: request.PaperType, Tray: request.Tray,
 		Orientation: request.Orientation, Scale: request.Scale, ScalePercent: request.ScalePercent,
 		PageRanges: request.PageRanges, Margins: request.Margins, Watermark: request.Watermark, Preset: request.Preset}

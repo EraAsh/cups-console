@@ -38,6 +38,7 @@ func liteSANE() bool {
 func (s *Server) lightRoutes() http.Handler {
 	debug.SetMemoryLimit(40 << 20)
 	mux := http.NewServeMux()
+	s.espRoutes(mux)
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
 	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)

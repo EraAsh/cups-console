@@ -25,6 +25,7 @@ type StoredFile struct {
 }
 
 type Job struct {
+	RelayOwner   string        `json:"relay_owner,omitempty"`
 	ID           string        `json:"id"`
 	FileID       string        `json:"file_id,omitempty"`
 	CUPSJobID    string        `json:"cups_job_id,omitempty"`
