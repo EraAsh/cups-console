@@ -1,5 +1,9 @@
 # cups-console 开发进度
 
+## Vue 控制台
+
+新版 Vue 已接入专用证件、扫描/复印、预设及原稿预览接口；自动化测试使用模拟设备，不代替浏览器和真机验收。
+
 更新时间：2026-12-30 09:45 CST
 仓库：https://github.com/EraAsh/cups-console
 

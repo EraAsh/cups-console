@@ -1,5 +1,9 @@
 # CUPS 打印控制台 MVP
 
+## Vue 控制台
+
+新版 Vue 控制台默认入口为 `/`；旧版回退入口为 `/legacy`、`/legacy/scan`、`/legacy/idcard`。新版使用 HttpOnly Cookie 会话；默认设备设置仅保存在当前浏览器。
+
 本地 CUPS 打印控制台，支持 PDF/图片/TXT 上传、打印参数、任务状态和任务控制。
 
 ## 安全默认值

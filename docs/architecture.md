@@ -1,5 +1,11 @@
 # 架构设计
 
+## Vue 控制台
+
+Vite 产物由 Go 嵌入，新版使用同源 `/api/v1` 与 HttpOnly Cookie；旧页通过 `/legacy*` 保留。扫描先生成任务，再轮询、预览；复印在用户确认后调用该扫描任务的 `/copy`。证件只允许使用 `/idcards` 的专用打印端点。
+
+针对已证实的 USB 接口抢占问题，只对目标扫描一体机的 USB VID/PID 和 usb_interface 写入 udev add/bind 匹配。只有当接口实际绑定到 usblp 时才对该接口解除绑定；不要全局 blacklist。修改前备份规则，回滚时恢复备份或删除新增规则，再重新加载 udev；使用合成事件及后续真实设备测试分开记录。
+
 ## 总体架构
 
 ```mermaid

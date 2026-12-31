@@ -7,13 +7,19 @@ import { api, errorMessage, setUnauthorizedHandler } from './api'
 import type { HealthStatus, Job, PrinterDevice, ScannerDevice, Preset, PaperPreset, Scan, PrinterCapabilities } from './types'
 
 type View = 'overview'|'print'|'idcard'|'scan'|'copy'|'jobs'|'presets'|'settings'
-const view = ref<View>('overview'); const dark = ref(true); const loading = ref(false); const error = ref(''); const offline = ref(false); const sessionOK = ref(false); const token = ref('')
+function currentView(): View {
+  const page = location.pathname.replace(/^\/|\/$/g, '')
+  return ['print','idcard','scan','copy','jobs','presets','settings'].includes(page) ? page as View : 'overview'
+}
+const view = ref<View>(currentView()); const dark = ref(true); const loading = ref(false); const error = ref(''); const offline = ref(false); const sessionOK = ref(false); const token = ref('')
 const printers = ref<PrinterDevice[]>([]); const scanners = ref<ScannerDevice[]>([]); const jobs = ref<Job[]>([]); const scans = ref<Scan[]>([]); const presets = ref<Preset[]>([]); const paperPresets = ref<PaperPreset[]>([]); const health = ref<HealthStatus>({})
 const selectedPrinter = ref(''); const selectedScanner = ref(''); const file = ref<File|null>(null); const copies = ref(1); const paper = ref('A4'); const color = ref('Black'); const duplex = ref('None'); const pages = ref(''); const activeMenu = ref(false); const pageType=ref(''); const tray=ref(''); const orientation=ref('portrait'); const scale=ref('fit'); const margins=ref<{top:number;bottom:number;left:number;right:number;unit?:string}|null>(null); const watermark=ref<{text:string;position?:string;angle?:number;opacity?:number;font_size?:number}|null>(null); const scalePercent=ref(100); const customWidth=ref(210); const customHeight=ref(297); const newPresetName=ref(''); const openedScan=ref('')
 const viewTitle = computed(() => ({overview:'设备总览',print:'普通打印',idcard:'身份证打印',scan:'扫描',copy:'复印',jobs:'任务列表',presets:'打印预设',settings:'设置'}[view.value]))
 const online = computed(() => health.value.status === 'ok' || printers.value.length > 0)
 const nav = [{id:'overview',label:'总览',icon:'⌂'},{id:'print',label:'普通打印',icon:'▣'},{id:'idcard',label:'身份证',icon:'▤'},{id:'scan',label:'扫描',icon:'⌁'},{id:'copy',label:'复印',icon:'⧉'},{id:'jobs',label:'任务',icon:'☷'},{id:'presets',label:'预设',icon:'☆'},{id:'settings',label:'设置',icon:'⚙'}] as {id:View,label:string,icon:string}[]
-function select(v: View){ view.value=v; activeMenu.value=false; openedScan.value=''; error.value='' }
+function show(v: View){ view.value=v; activeMenu.value=false; openedScan.value=''; error.value='' }
+function select(v: View){ if(v!==view.value) history.pushState(null,'',v==='overview'?'/':'/'+v); show(v) }
+function onHistory(){show(currentView())}
 async function login(){ try { loading.value=true; await api('/session',{method:'POST',body:{token:token.value}}); token.value=''; sessionOK.value=true; await load() } catch(e){ error.value=errorMessage(e) } finally { loading.value=false } }
 async function logout(){ try { await api('/session',{method:'DELETE'}) } catch{} sessionOK.value=false }
 async function load(quiet: boolean = false){ if(!sessionOK.value) return; loading.value=!quiet; if(!quiet) error.value=''; offline.value=false; try { const [h,d,s,j,p,pp,ss] = await Promise.all([api<HealthStatus>('/health'),api<{devices?:PrinterDevice[]}>('/devices'),api<{scanners?:ScannerDevice[]}>('/scanners'),api<{jobs?:Job[]}>('/print-jobs'),api<{presets?:Preset[]}>('/presets'),api<{paper_presets?:PaperPreset[]}>('/paper-presets'),api<{scans?:Scan[]}>('/scans')]); health.value=h; printers.value=d.devices||[]; scanners.value=s.scanners||[]; jobs.value=j.jobs||[]; presets.value=p.presets||[]; paperPresets.value=pp.paper_presets||[]; scans.value=ss.scans||[]; selectedPrinter.value ||= printers.value[0]?.name || ''; selectedScanner.value ||= scanners.value[0]?.id || '' } catch(e){ error.value=errorMessage(e); offline.value=true; if((e as {status?:number}).status===401) sessionOK.value=false } finally { loading.value=false } }
@@ -39,8 +45,8 @@ const Empty = (p: { text: string }) => h('div', { class: 'empty' }, [h('span', {
 async function boot(){ try { await api('/session'); sessionOK.value=true; await load() } catch { sessionOK.value=false } }
 setUnauthorizedHandler(()=>{sessionOK.value=false;error.value='会话已过期，请重新登录'})
 const refresh = window.setInterval(()=>{ if(sessionOK.value&&!loading.value&&!document.hidden) void load(true) },10000)
-onMounted(boot)
-onUnmounted(()=>{window.clearInterval(refresh);setUnauthorizedHandler(null)})
+onMounted(()=>{window.addEventListener('popstate',onHistory);void boot()})
+onUnmounted(()=>{window.removeEventListener('popstate',onHistory);window.clearInterval(refresh);setUnauthorizedHandler(null)})
 for(const [key,target] of [['printer',selectedPrinter],['scanner',selectedScanner]] as const){try{target.value=localStorage.getItem('cups.default.'+key)||''}catch{} }
 function saveDefault(key:'printer'|'scanner'){try{localStorage.setItem('cups.default.'+key,key==='printer'?selectedPrinter.value:selectedScanner.value)}catch{error.value='无法保存浏览器默认设备'}}
 
