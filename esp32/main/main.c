@@ -99,7 +99,7 @@ void relay_request_reboot(void)
     }
 }
 
-static void connect(void *arg)
+static void wifi_connect(void *arg)
 {
     (void)arg;
     if (relay_online()) return;
@@ -115,7 +115,7 @@ static void network_event(void *arg, esp_event_base_t base, int32_t id, void *da
     (void)arg;
     (void)data;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        connect(NULL);
+        wifi_connect(NULL);
     } else if ((base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) ||
                (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP)) {
         atomic_store(&online, false);
@@ -145,7 +145,7 @@ static void start_sta(void)
 {
     esp_netif_t *sta = esp_netif_create_default_wifi_sta();
     ESP_ERROR_CHECK(sta ? ESP_OK : ESP_FAIL);
-    const esp_timer_create_args_t timer = { .callback = connect, .name = "wifi-reconnect" };
+    const esp_timer_create_args_t timer = { .callback = wifi_connect, .name = "wifi-reconnect" };
     ESP_ERROR_CHECK(esp_timer_create(&timer, &reconnect_timer));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, network_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, network_event, NULL));
