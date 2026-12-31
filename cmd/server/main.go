@@ -162,7 +162,7 @@ func loadConfig() (Config, error) {
 			if err := os.MkdirAll(dataDir, 0700); err != nil {
 				return Config{}, err
 			}
-			if err := os.WriteFile(passwordPath, []byte(adminPassword+"\\n"), 0600); err != nil {
+			if err := os.WriteFile(passwordPath, []byte(adminPassword+"\n"), 0600); err != nil {
 				return Config{}, err
 			}
 		} else {
