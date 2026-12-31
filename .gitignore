@@ -1,4 +1,6 @@
 bin/
+dist/
+openwrt/files/cups-console-*
 data/
 *.db
 *.log

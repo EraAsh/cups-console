@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,9 +20,6 @@ import (
 	"syscall"
 	"time"
 )
-
-//go:embed all:static
-var staticFiles embed.FS
 
 type Server struct {
 	config            Config
@@ -83,9 +79,11 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &Server{config: config, jobs: jobs, files: files, presetsStore: presetsStore, paperPresetsStore: paperPresetsStore, cups: NewCUPSClient(config.CUPSQueryWait, config.CUPSPrintWait), capabilities: make(map[string]capabilityCacheEntry)}
-	server.initScans()
-	server.purgeIDCards()
-	server.purgeScans()
+	if !lightweight {
+		server.initScans()
+		server.purgeIDCards()
+		server.purgeScans()
+	}
 
 	httpServer := &http.Server{
 		Addr:              config.Addr,
@@ -124,6 +122,9 @@ func loadConfig() (Config, error) {
 	dataDir := os.Getenv("CUPS_CONSOLE_DATA_DIR")
 	if dataDir == "" {
 		dataDir = "./data"
+		if lightweight {
+			dataDir = "/etc/cups-console"
+		}
 	}
 	token := os.Getenv("CUPS_CONSOLE_API_TOKEN")
 	if token == "" {
@@ -149,6 +150,9 @@ func loadConfig() (Config, error) {
 	}
 	if token == "" {
 		return Config{}, errors.New("API Token 不能为空")
+	}
+	if lightweight {
+		return liteConfig(addr, dataDir, token)
 	}
 	adminUser := strings.TrimSpace(os.Getenv("CUPS_CONSOLE_ADMIN_USER"))
 	adminPassword := os.Getenv("CUPS_CONSOLE_ADMIN_PASSWORD")
@@ -186,6 +190,9 @@ func loadConfig() (Config, error) {
 }
 
 func (s *Server) routes() http.Handler {
+	if lightweight {
+		return s.lightRoutes()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
@@ -364,7 +371,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(header.Filename)), ".")
-	if _, ok := officeTypes[ext]; ok {
+	if _, ok := officeTypes[ext]; ok && !lightweight {
 		s.office(w, r, file, ext, header.Size)
 		return
 	}
@@ -378,6 +385,9 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stored.ExpiresAt = nowUTC().Add(24 * time.Hour)
+	if lightweight {
+		stored.ExpiresAt = nowUTC().Add(15 * time.Minute)
+	}
 	if err := s.files.Add(stored); err != nil {
 		_ = os.Remove(stored.Path)
 		writeError(w, http.StatusInternalServerError, err)
@@ -406,6 +416,10 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		request = applyPreset(request, stored.Options)
+	}
+	if lightweight && request.Watermark != nil {
+		writeError(w, 400, errors.New("轻量版不支持水印"))
+		return
 	}
 	if err := validatePrintRequest(request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -827,6 +841,9 @@ func (s *Server) cleanupLoop(stop <-chan struct{}) {
 		case <-ticker.C:
 			if err := s.files.CleanupExpired(nowUTC()); err != nil {
 				log.Printf("清理过期文件失败：%v", err)
+			}
+			if lightweight {
+				continue
 			}
 			s.cleanupIDCards(nowUTC())
 			s.cleanupPhotoOrphans(nowUTC())

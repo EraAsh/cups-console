@@ -1,0 +1,10 @@
+<%+header%>
+<h2>CUPS 轻量打印</h2>
+<p>查看<a href="/console.html">本地控制台</a>。轻量版仅支持打印、任务、预设、身份证排版；扫描可选，需要安装 SANE；不含 Office、OCR、OpenCV。</p>
+<p id="luci-state">正在读取服务状态…</p>
+<script type="text/javascript">
+fetch('/cgi-bin/luci/admin/services/cups-console/status').then(function(r){return r.json()}).then(function(x){
+ document.getElementById('luci-state').textContent=x.cups?'服务在线，扫描'+ (x.scan?'可用':'未启用'):'CUPS 未安装或服务未启动';
+}).catch(function(){document.getElementById('luci-state').textContent='无法读取状态，请检查监听地址与密钥'})
+</script>
+<%+footer%>

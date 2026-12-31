@@ -1,0 +1,4 @@
+config server 'main'
+ option listen '127.0.0.1'
+ option port '18767'
+ option enable_scan '0'
