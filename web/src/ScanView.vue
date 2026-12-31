@@ -319,11 +319,12 @@ onBeforeUnmount(() => { generation++; stopPolling() })
       <p v-if="settings.paper !== 'a4'" class="wide">扫描尺寸取决于设备和驱动，部分 SANE 扫描仪会使用设备默认尺寸。</p>
     </fieldset>
     <div class="actions">
-      <button type="button" data-test="start-scan" :disabled="busy || active || printing || recognizing || !scanner" @click="startScan">{{ busy ? '请稍候…' : '开始扫描' }}</button>
+      <button type="button" class="primary" data-test="start-scan" :disabled="busy || active || printing || recognizing || !scanner" @click="startScan">{{ busy ? '请稍候…' : '开始扫描' }}</button>
       <button v-if="scan?.status === 'queued' || scan?.status === 'scanning'" type="button" :disabled="cancelling" @click="cancelScan">{{ cancelling ? '正在取消…' : '取消扫描' }}</button>
       <button v-if="pollError" type="button" @click="retryStatus">重试查询状态</button>
     </div>
     <p v-if="scanError" class="error" role="alert">{{ scan?.status === 'failed' ? '扫描失败' : '扫描错误' }}：{{ scanError }}</p>
+    <div v-if="!scan && !busy" class="panel scan-guide"><h3>{{copy?'复印前预览':'扫描预览'}}</h3><p>平板扫描请将原稿朝下，靠齐定位标记。多页原稿请使用自动进纸器。</p><p>{{copy?'扫描完成后，请检查图像并设置打印参数。只有确认后才会打印。':'扫描完成后，可在这里逐页预览、下载文件或查看文字识别结果。'}}</p></div>
     <div v-if="scan" class="scan-result">
       <p role="status">扫描状态：<strong>{{ statusLabels[scan.status] || '未知状态' }}</strong> {{ scan.progress }}%</p>
       <progress :value="scan.progress" max="100" aria-label="扫描进度"></progress>
@@ -377,6 +378,9 @@ onBeforeUnmount(() => { generation++; stopPolling() })
 </template>
 
 <style scoped>
+.scan-workflow .options{border:1px solid #63708370;border-radius:12px;padding:20px;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr))}
+.options legend{padding:0 8px;font-weight:600}.options input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#a4d875}.scan-guide p{line-height:1.7;margin:.6em 0}.scan-workflow{margin-top:20px}.actions button:not(.primary){background:transparent;color:inherit;border:1px solid #77849b;border-radius:8px;padding:10px 16px;cursor:pointer}
+
 .scan-workflow, .scan-result { display: grid; gap: .8rem; min-width: 0; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .7rem; align-items: end; min-width: 0; }
 .options label { display: grid; gap: .3rem; min-width: 0; }
