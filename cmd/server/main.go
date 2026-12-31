@@ -212,6 +212,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.printerCapabilities(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/files":
 		s.upload(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/photos/prepare":
+		s.preparePhotos(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/print-jobs":
 		s.listJobs(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/print-jobs":
@@ -400,12 +402,18 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	request = normalizePrintRequest(request)
 	file, ok := s.files.Get(request.FileID)
 	if !ok || (!file.ExpiresAt.IsZero() && nowUTC().After(file.ExpiresAt)) || !safeUploadPath(s.config.DataDir, file.Path) {
 		writeError(w, http.StatusNotFound, errors.New("文件不存在或已过期"))
 		return
 	}
+	if file.Photo != nil {
+		if err := file.Photo.lockRequest(&request); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	request = normalizePrintRequest(request)
 	printers, err := s.cups.ListPrinters(r.Context())
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, err)
@@ -421,7 +429,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, capErr)
 		return
 	}
-	if err := validateAgainstCapabilities(request, capabilities); err != nil {
+	if err := resolveFilePrintOptions(&request, file, capabilities); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -441,6 +449,9 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		Paper: request.Paper, CustomPaper: request.CustomPaper, PaperType: request.PaperType, Tray: request.Tray,
 		Orientation: request.Orientation, Scale: request.Scale, ScalePercent: request.ScalePercent,
 		PageRanges: request.PageRanges, Margins: request.Margins, Watermark: request.Watermark, Preset: request.Preset}
+	if file.Photo != nil {
+		job.Kind = "photo"
+	}
 	if err := s.jobs.Add(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -512,7 +523,7 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 			return errors.New("当前状态不允许重试")
 		}
 		file, ok := s.files.Get(job.FileID)
-		if !ok || !safeUploadPath(s.config.DataDir, file.Path) {
+		if !ok || (file.Photo != nil && !nowUTC().Before(file.ExpiresAt)) || !safeUploadPath(s.config.DataDir, file.Path) {
 			return errors.New("原文件已删除，无法重试")
 		}
 		job.Status = JobSubmitting
@@ -522,6 +533,23 @@ func (s *Server) applyJobControl(ctx context.Context, job *Job, action string) e
 			Paper: job.Paper, CustomPaper: job.CustomPaper, PaperType: job.PaperType, Tray: job.Tray,
 			Orientation: job.Orientation, Scale: job.Scale, ScalePercent: job.ScalePercent,
 			PageRanges: job.PageRanges, Margins: job.Margins, Watermark: job.Watermark, Preset: job.Preset}
+		if file.Photo != nil {
+			req = PrintRequest{FileID: file.ID, Printer: job.Printer, Copies: job.Copies, Color: file.Photo.Color, Duplex: "none"}
+			printers, err := s.cups.ListPrinters(ctx)
+			if err != nil {
+				return err
+			}
+			if !printerExists(printers, req.Printer) {
+				return errors.New("打印机不存在")
+			}
+			caps, err := s.cachedCapabilities(ctx, findPrinter(printers, req.Printer), true)
+			if err != nil {
+				return err
+			}
+			if err := resolveFilePrintOptions(&req, file, caps); err != nil {
+				return err
+			}
+		}
 		printPath, cleanupPrint, prepErr := s.preparePrintFile(ctx, file.Path, file.Filename, job.Watermark)
 		if prepErr != nil {
 			job.Status = JobFailed
@@ -789,6 +817,7 @@ func (s *Server) cleanupLoop(stop <-chan struct{}) {
 				log.Printf("清理过期文件失败：%v", err)
 			}
 			s.cleanupIDCards(nowUTC())
+			s.cleanupPhotoOrphans(nowUTC())
 			if s.scanJobs != nil {
 				s.cleanupScans(nowUTC())
 			}
@@ -873,7 +902,11 @@ func logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(started).Round(time.Millisecond))
+		path := r.URL.Path
+		if strings.HasPrefix(path, "/api/v1/files/") {
+			path = "/api/v1/files/{id}"
+		}
+		log.Printf("%s %s %s", r.Method, path, time.Since(started).Round(time.Millisecond))
 	})
 }
 

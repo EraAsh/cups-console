@@ -14,13 +14,14 @@ import (
 )
 
 type StoredFile struct {
-	ID          string    `json:"id"`
-	Path        string    `json:"path"`
-	Filename    string    `json:"filename"`
-	Size        int64     `json:"size"`
-	ContentType string    `json:"content_type"`
-	UploadedAt  time.Time `json:"uploaded_at"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	ID          string         `json:"id"`
+	Path        string         `json:"path"`
+	Filename    string         `json:"filename"`
+	Size        int64          `json:"size"`
+	ContentType string         `json:"content_type"`
+	UploadedAt  time.Time      `json:"uploaded_at"`
+	ExpiresAt   time.Time      `json:"expires_at"`
+	Photo       *preparedPhoto `json:"photo,omitempty"`
 }
 
 type Job struct {
@@ -198,8 +199,25 @@ func NewFileStore(path string) (*FileStore, error) {
 func (s *FileStore) Add(file StoredFile) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if file.Photo != nil {
+		var count int
+		bytes := file.Size
+		for _, current := range s.files {
+			if current.Photo != nil {
+				count++
+				bytes += current.Size
+			}
+		}
+		if count >= 64 || bytes > 256<<20 {
+			return errPhotoQuota
+		}
+	}
 	s.files[file.ID] = file
-	return s.persist()
+	if err := s.persist(); err != nil {
+		delete(s.files, file.ID)
+		return err
+	}
+	return nil
 }
 func (s *FileStore) Get(id string) (StoredFile, bool) {
 	if !validFileID(id) {

@@ -373,7 +373,11 @@ func printOptionArgs(r PrintRequest) []string {
 
 	if r.CustomPaper != nil {
 		if w, h, err := CustomPaperSizeMM(*r.CustomPaper); err == nil {
-			add(fmt.Sprintf("media=Custom.%.0fx%.0fmm", math.Round(w), math.Round(h)))
+			if r.preparedPhoto {
+				add(fmt.Sprintf("media=Custom.%.4fx%.4fmm", w, h))
+			} else {
+				add(fmt.Sprintf("media=Custom.%.0fx%.0fmm", math.Round(w), math.Round(h)))
+			}
 		}
 	} else if r.Paper != "" {
 		add("media=" + r.Paper)

@@ -142,22 +142,23 @@ func parseLPStatOutput(output string) []Printer {
 }
 
 type PrintRequest struct {
-	FileID       string       `json:"file_id"`
-	Printer      string       `json:"printer"`
-	Copies       int          `json:"copies"`
-	Color        string       `json:"color"`
-	Duplex       string       `json:"duplex"`
-	Paper        string       `json:"paper,omitempty"`
-	CustomPaper  *CustomPaper `json:"custom_paper,omitempty"`
-	PaperType    string       `json:"paper_type,omitempty"`
-	Tray         string       `json:"tray,omitempty"`
-	Orientation  string       `json:"orientation,omitempty"`
-	Scale        string       `json:"scale,omitempty"`
-	ScalePercent int          `json:"scale_percent,omitempty"`
-	PageRanges   string       `json:"page_ranges,omitempty"`
-	Margins      *Margins     `json:"margins,omitempty"`
-	Watermark    *Watermark   `json:"watermark,omitempty"`
-	Preset       string       `json:"preset,omitempty"`
+	FileID        string       `json:"file_id"`
+	Printer       string       `json:"printer"`
+	Copies        int          `json:"copies"`
+	Color         string       `json:"color"`
+	Duplex        string       `json:"duplex"`
+	Paper         string       `json:"paper,omitempty"`
+	CustomPaper   *CustomPaper `json:"custom_paper,omitempty"`
+	PaperType     string       `json:"paper_type,omitempty"`
+	Tray          string       `json:"tray,omitempty"`
+	Orientation   string       `json:"orientation,omitempty"`
+	Scale         string       `json:"scale,omitempty"`
+	ScalePercent  int          `json:"scale_percent,omitempty"`
+	PageRanges    string       `json:"page_ranges,omitempty"`
+	Margins       *Margins     `json:"margins,omitempty"`
+	Watermark     *Watermark   `json:"watermark,omitempty"`
+	Preset        string       `json:"preset,omitempty"`
+	preparedPhoto bool
 }
 
 // Options returns the option-only subset (used to persist and retry jobs).
@@ -177,6 +178,9 @@ func (c *CUPSClient) Print(parent context.Context, path string, request PrintReq
 	ctx, cancel := context.WithTimeout(parent, c.printTimeout())
 	defer cancel()
 	args := []string{"-d", request.Printer, "-n", strconv.Itoa(request.Copies)}
+	if request.preparedPhoto {
+		args = append(args, "-o", "print-color-mode="+request.Color, "-o", "sides=one-sided", "-o", "print-scaling=none", "-o", "number-up=1", "-o", "orientation-requested=3", "-o", "nofit-to-page", "-o", "scaling=100")
+	}
 	if request.Color == "monochrome" {
 		args = append(args, "-o", "ColorModel=Gray")
 	}

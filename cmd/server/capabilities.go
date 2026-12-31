@@ -141,6 +141,7 @@ func capabilitiesFromIPP(cap PrinterCapabilities, attrs map[string][]any) Printe
 		cap.DuplexSupported = &v
 	}
 	cap.PaperSizes = paperSizes(attrs["media-supported"])
+	markNamedBorderless(&cap)
 	if raw := firstString(attrs["media-default"]); raw != "" {
 		p := paperSize(raw)
 		cap.DefaultPaperSize = &p
@@ -193,11 +194,12 @@ func (c *CUPSClient) capabilitiesFromCLI(ctx context.Context, printer Printer, r
 		if strings.HasPrefix(fields[0], "PageSize/") {
 			for _, item := range strings.Split(strings.Join(fields[1:], " "), " ") {
 				if item != "" {
-					cap.PaperSizes = append(cap.PaperSizes, paperSize(strings.TrimSuffix(item, "*")))
+					cap.PaperSizes = append(cap.PaperSizes, paperSize(strings.Trim(item, "*")))
 				}
 			}
 		}
 	}
+	markNamedBorderless(&cap)
 	applyCopyLimits(&cap)
 	return cap, nil
 }
@@ -309,13 +311,27 @@ func paperSizes(v []any) []PaperSize {
 	return out
 }
 func paperSize(raw string) PaperSize {
-	name, w, h := standardPaper(raw)
+	sizeName := raw
+	if photoBorderlessMedia(raw) {
+		sizeName = raw[:strings.LastIndexAny(raw, "._")]
+	}
+	name, w, h := standardPaper(sizeName)
 	p := PaperSize{Name: name, RawName: raw, Unit: "mm"}
 	if w > 0 {
 		p.WidthMM = &w
 		p.HeightMM = &h
 	}
 	return p
+}
+
+func markNamedBorderless(cap *PrinterCapabilities) {
+	for _, media := range cap.PaperSizes {
+		if photoBorderlessMedia(media.RawName) && media.WidthMM != nil && media.HeightMM != nil {
+			yes := true
+			cap.BorderlessSupported = &yes
+			return
+		}
+	}
 }
 
 type paperDefinition struct {
@@ -328,6 +344,9 @@ var paperDimPattern = regexp.MustCompile(`(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(mm|in|
 func standardPaper(raw string) (string, float64, float64) {
 	r := strings.ToLower(strings.TrimSuffix(raw, "_full"))
 	known := map[string]paperDefinition{
+		"a4": {"A4", 210, 297}, "a5": {"A5", 148, 210},
+		"2x3": {"2x3", 50.8, 76.2}, "3x4": {"3x4", 76.2, 101.6}, "3.5x5": {"3.5x5", 88.9, 127},
+		"4x6": {"4x6", 101.6, 152.4}, "5x7": {"5x7", 127, 177.8}, "6x8": {"6x8", 152.4, 203.2},
 		"iso_a4_210x297mm": {"A4", 210, 297}, "iso_a5_148x210mm": {"A5", 148, 210},
 		"na_letter_8.5x11in": {"Letter", 215.9, 279.4}, "na_legal_8.5x14in": {"Legal", 215.9, 355.6},
 		"iso_b5_176x250mm": {"B5", 176, 250}, "na_index-4x6_4x6in": {"4x6", 101.6, 152.4},
