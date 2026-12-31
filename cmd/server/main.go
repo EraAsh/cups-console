@@ -196,6 +196,7 @@ func (s *Server) routes() http.Handler {
 	}
 	mux := http.NewServeMux()
 	s.espRoutes(mux)
+	s.miniRoutes(mux)
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/readyz", s.ready)
 	mux.HandleFunc("POST /api/v1/session", s.sessionCreate)
