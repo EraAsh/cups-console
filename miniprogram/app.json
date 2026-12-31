@@ -1,0 +1,31 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/print/print",
+    "pages/idcard/idcard",
+    "pages/scan/scan",
+    "pages/jobs/jobs",
+    "pages/settings/settings"
+  ],
+  "window": {
+    "navigationBarTitleText": "CUPS 打印",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f1f5f6",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#4d626d",
+    "selectedColor": "#09655e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {"pagePath": "pages/index/index", "text": "首页", "iconPath": "assets/tab-home.png", "selectedIconPath": "assets/tab-home-on.png"},
+      {"pagePath": "pages/print/print", "text": "打印", "iconPath": "assets/tab-print.png", "selectedIconPath": "assets/tab-print-on.png"},
+      {"pagePath": "pages/idcard/idcard", "text": "证件", "iconPath": "assets/tab-card.png", "selectedIconPath": "assets/tab-card-on.png"},
+      {"pagePath": "pages/jobs/jobs", "text": "任务", "iconPath": "assets/tab-jobs.png", "selectedIconPath": "assets/tab-jobs-on.png"}
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

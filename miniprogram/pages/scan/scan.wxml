@@ -1,0 +1,22 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <button class="btn" bindtap="onShow" disabled="{{busy}}">刷新设备</button>
+    <view class="row"><text class="label">扫描仪</text><picker class="picker" mode="selector" range="{{scannerNames}}" value="{{scannerIndex}}" bindchange="onScanner" disabled="{{busy||cancelling||!scannerNames.length}}"><view>{{scannerNames[scannerIndex] || '未检测到扫描仪'}}</view></picker></view>
+    <view class="row"><text class="label">模式</text><picker class="picker" mode="selector" range="{{modeNames}}" value="{{modeIndex}}" bindchange="onMode" disabled="{{busy}}"><view>{{modeNames[modeIndex]}}</view></picker></view>
+    <view class="row"><text class="label">分辨率</text><picker class="picker" mode="selector" range="{{resNames}}" value="{{resIndex}}" bindchange="onRes" disabled="{{busy}}"><view>{{resNames[resIndex]}}</view></picker></view>
+    <view class="row"><text class="label">纸张</text><picker class="picker" mode="selector" range="{{paperNames}}" value="{{paperIndex}}" bindchange="onPaper" disabled="{{busy}}"><view>{{paperNames[paperIndex]}}</view></picker></view>
+    <view class="row"><text class="label">格式</text><picker class="picker" mode="selector" range="{{fmtNames}}" value="{{fmtIndex}}" bindchange="onFmt" disabled="{{busy}}"><view>{{fmtNames[fmtIndex]}}</view></picker></view>
+    <button class="btn primary" bindtap="start" disabled="{{busy||cancelling||!scannerNames.length}}">{{busy ? busyText : '开始扫描'}}</button>
+    <button class="btn" wx:if="{{jobId && scanning}}" bindtap="cancel" disabled="{{cancelling}}">取消扫描</button>
+    <view class="msg {{error ? 'error' : ''}}" wx:if="{{message||error}}">{{error || message}}</view>
+  </view>
+  <view class="card" wx:if="{{previewPath || completed}}">
+    <view class="preview" wx:if="{{previewPath}}"><image src="{{previewPath}}" mode="aspectFit" data-path="{{previewPath}}" bindload="loaded" binderror="broken"/></view>
+    <view class="muted center" wx:if="{{completed}}">扫描完成，共 {{pageCount}} 页。</view>
+    <button class="btn primary" disabled="{{busy}}" bindtap="openDoc">{{scanFormat==='pdf' ? '打开／保存 PDF' : '打开首张图片 · 长按保存'}}</button>
+    <view class="row"><text class="label">打印队列</text><picker class="picker" mode="selector" range="{{printerNames}}" value="{{printerIndex}}" bindchange="onPrinter" disabled="{{busy||!printerNames.length}}"><view>{{printerNames[printerIndex] || '未检测到打印机'}}</view></picker></view>
+    <view class="row"><text class="label">份数</text><view class="stepper"><button bindtap="dec" disabled="{{busy||copies<=1}}">−</button><text>{{copies}}</text><button bindtap="inc" disabled="{{busy||copies>=99}}">＋</button></view></view>
+    <button class="btn" bindtap="copy" disabled="{{busy||!ready||copied||!printerNames.length}}">确认复印（黑白单面）</button>
+    <view class="msg error" wx:if="{{copyError}}">{{copyError}}</view>
+  </view>
+</view>

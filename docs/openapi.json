@@ -1,0 +1,4129 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CUPS 控制台及微信小程序 API",
+    "version": "1.0.0",
+    "description": "完整版默认启用微信小程序。请将示例域名换成实际 HTTPS 域名。小程序使用独立 Bearer 会话，文件上限 8 MiB，普通业务 POST 上限 64 KiB。登录和刷新共享每分钟 20 次额度，业务读、写分别为 240、30 次。提交结果不明时先查询任务，避免重复打印。"
+  },
+  "servers": [
+    {
+      "url": "https://print.example.com/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "console": []
+    },
+    {
+      "cookie": []
+    },
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/devices": {
+      "get": {
+        "summary": "打印队列",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/scanners": {
+      "get": {
+        "summary": "扫描仪",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/presets": {
+      "get": {
+        "summary": "预设列表",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/files": {
+      "post": {
+        "summary": "上传文件",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/print-jobs": {
+      "get": {
+        "summary": "任务列表",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      },
+      "post": {
+        "summary": "提交任务",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Print"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/print-jobs/{id}": {
+      "get": {
+        "summary": "查询状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scans": {
+      "post": {
+        "summary": "扫描",
+        "responses": {
+          "202": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scan"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "扫描记录",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/scans/{id}": {
+      "get": {
+        "summary": "扫描状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scans/{id}/copy": {
+      "post": {
+        "summary": "确认复印",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Copy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scans/{id}/cancel": {
+      "post": {
+        "summary": "取消扫描",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scans/{id}/page": {
+      "get": {
+        "summary": "扫描预览",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scans/{id}/download": {
+      "get": {
+        "summary": "下载扫描件",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/idcards": {
+      "post": {
+        "summary": "证件会话",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/idcards/{id}": {
+      "get": {
+        "summary": "证件状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "清除证件",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/idcards/{id}/{side}/image": {
+      "post": {
+        "summary": "上传正反面",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "side",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/idcards/{id}/layout": {
+      "post": {
+        "summary": "证件排版",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Layout"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/idcards/{id}/layout-preview": {
+      "get": {
+        "summary": "预览排版",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/idcards/{id}/print": {
+      "post": {
+        "summary": "证件打印",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPrint"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/print-jobs/{id}/retry": {
+      "post": {
+        "summary": "重试",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/print-jobs/{id}/cancel": {
+      "post": {
+        "summary": "取消",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/devices": {
+      "get": {
+        "summary": "打印队列",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/miniprogram/scanners": {
+      "get": {
+        "summary": "扫描仪",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/miniprogram/presets": {
+      "get": {
+        "summary": "预设列表",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/miniprogram/files": {
+      "post": {
+        "summary": "上传文件",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/print-jobs": {
+      "get": {
+        "summary": "任务列表",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "提交任务",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Print"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/print-jobs/{id}": {
+      "get": {
+        "summary": "查询状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/scans": {
+      "post": {
+        "summary": "扫描",
+        "responses": {
+          "202": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scan"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "扫描记录",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/miniprogram/scans/{id}": {
+      "get": {
+        "summary": "扫描状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/scans/{id}/copy": {
+      "post": {
+        "summary": "确认复印",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Copy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/scans/{id}/cancel": {
+      "post": {
+        "summary": "取消扫描",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/scans/{id}/page": {
+      "get": {
+        "summary": "扫描预览",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/scans/{id}/download": {
+      "get": {
+        "summary": "下载扫描件",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/idcards": {
+      "post": {
+        "summary": "证件会话",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/miniprogram/idcards/{id}": {
+      "get": {
+        "summary": "证件状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "清除证件",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/idcards/{id}/{side}/image": {
+      "post": {
+        "summary": "上传正反面",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "side",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/idcards/{id}/layout": {
+      "post": {
+        "summary": "证件排版",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Layout"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/idcards/{id}/layout-preview": {
+      "get": {
+        "summary": "预览排版",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/idcards/{id}/print": {
+      "post": {
+        "summary": "证件打印",
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPrint"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/print-jobs/{id}/retry": {
+      "post": {
+        "summary": "重试",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/print-jobs/{id}/cancel": {
+      "post": {
+        "summary": "取消",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/miniprogram/auth/login": {
+      "post": {
+        "summary": "登录",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/auth/refresh": {
+      "post": {
+        "summary": "轮换令牌",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Refresh"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/miniprogram/auth/logout": {
+      "post": {
+        "summary": "退出",
+        "responses": {
+          "204": {
+            "description": "成功"
+          },
+          "default": {
+            "description": "中文错误消息，含 401、403、404、413、429 和 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mini": []
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "健康检查",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": []
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "就绪检查",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": []
+      }
+    },
+    "/session": {
+      "post": {
+        "summary": "登录",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": []
+      },
+      "delete": {
+        "summary": "注销",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      },
+      "get": {
+        "summary": "查询会话",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/session/password": {
+      "post": {
+        "summary": "修改密码",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/printers/{name}/capabilities": {
+      "get": {
+        "summary": "打印能力",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scanners/{name}/capabilities": {
+      "get": {
+        "summary": "扫描能力",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/photos/prepare": {
+      "post": {
+        "summary": "照片排版",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/invoices/prepare": {
+      "post": {
+        "summary": "发票预览",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/paper-presets": {
+      "get": {
+        "summary": "纸张预设",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/files/{id}/preview": {
+      "get": {
+        "summary": "预览",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/files/{id}/preview/info": {
+      "get": {
+        "summary": "预览信息",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/scans/{id}/ocr": {
+      "post": {
+        "summary": "文字识别",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/maintenance/cleanup": {
+      "post": {
+        "summary": "清理过期文件",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/esp32/devices": {
+      "get": {
+        "summary": "中继设备",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      },
+      "post": {
+        "summary": "注册中继",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      },
+      "delete": {
+        "summary": "撤销设备",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        }
+      }
+    },
+    "/esp32/heartbeat": {
+      "post": {
+        "summary": "心跳",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "relay": []
+          }
+        ]
+      }
+    },
+    "/esp32/printers": {
+      "get": {
+        "summary": "中继打印队列",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "relay": []
+          }
+        ]
+      }
+    },
+    "/esp32/jobs": {
+      "post": {
+        "summary": "中继转发",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "relay": []
+          }
+        ]
+      }
+    },
+    "/esp32/jobs/{id}": {
+      "get": {
+        "summary": "中继任务状态",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败"
+          }
+        },
+        "security": [
+          {
+            "relay": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/print-jobs/{id}/pause": {
+      "post": {
+        "summary": "暂停打印",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/print-jobs/{id}/resume": {
+      "post": {
+        "summary": "恢复打印",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/presets/{name}": {
+      "get": {
+        "summary": "打印预设：列出全部",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "post": {
+        "summary": "打印预设：保存",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "put": {
+        "summary": "打印预设：保存",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "delete": {
+        "summary": "打印预设：删除",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/paper-presets/{name}": {
+      "get": {
+        "summary": "纸张预设：列出全部",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "post": {
+        "summary": "纸张预设：保存",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "put": {
+        "summary": "纸张预设：保存",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      },
+      "delete": {
+        "summary": "纸张预设：删除",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/detect": {
+      "post": {
+        "summary": "检测边角",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/adjust": {
+      "post": {
+        "summary": "调整图像",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/corners": {
+      "post": {
+        "summary": "指定角点",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/scan": {
+      "post": {
+        "summary": "扫描证件",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/reset": {
+      "post": {
+        "summary": "重置调整",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    },
+    "/idcards/{id}/{side}/preview": {
+      "get": {
+        "summary": "查看证件面",
+        "responses": {
+          "default": {
+            "description": "见同一路径的控制台说明"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "console": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Token"
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "cups_session"
+      },
+      "mini": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "relay": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Login": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ]
+      },
+      "Refresh": {
+        "type": "object",
+        "properties": {
+          "refresh_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh_token"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "example": 900
+          },
+          "refresh_expires_in": {
+            "type": "integer",
+            "example": 86400
+          }
+        },
+        "required": [
+          "access_token",
+          "refresh_token",
+          "expires_in",
+          "refresh_expires_in"
+        ]
+      },
+      "Print": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "printer": {
+            "type": "string"
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "monochrome",
+              "color"
+            ]
+          },
+          "duplex": {
+            "type": "string",
+            "enum": [
+              "none",
+              "long-edge",
+              "short-edge"
+            ]
+          },
+          "paper": {
+            "type": "string"
+          },
+          "custom_paper": {
+            "$ref": "#/components/schemas/CustomPaper"
+          },
+          "paper_type": {
+            "type": "string"
+          },
+          "tray": {
+            "type": "string"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "scale_percent": {
+            "type": "integer"
+          },
+          "page_ranges": {
+            "type": "string"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/Margins"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark"
+          },
+          "preset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "printer"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "copies"
+            ]
+          },
+          {
+            "required": [
+              "preset"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "Copy": {
+        "type": "object",
+        "properties": {
+          "printer": {
+            "type": "string"
+          },
+          "copies": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "duplex": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "scale_percent": {
+            "type": "integer"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/Margins"
+          }
+        },
+        "required": [
+          "printer"
+        ]
+      },
+      "Scan": {
+        "type": "object",
+        "properties": {
+          "scanner": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "flatbed",
+              "adf"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "color",
+              "gray",
+              "bw"
+            ]
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 75,
+            "maximum": 1200,
+            "default": 300
+          },
+          "paper": {
+            "type": "string",
+            "enum": [
+              "a4",
+              "a5",
+              "idcard",
+              "custom"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "jpg",
+              "png"
+            ]
+          },
+          "duplex": {
+            "type": "boolean"
+          },
+          "blank_page_removal": {
+            "type": "boolean"
+          },
+          "auto_crop": {
+            "type": "boolean"
+          },
+          "auto_rotate": {
+            "type": "boolean"
+          },
+          "enhance": {
+            "type": "boolean"
+          },
+          "region": {
+            "$ref": "#/components/schemas/ScanRegion"
+          }
+        },
+        "required": [
+          "scanner"
+        ],
+        "additionalProperties": false,
+        "description": "custom 纸张须提供 region，双面仅限 adf。"
+      },
+      "Layout": {
+        "type": "object",
+        "properties": {
+          "printer": {
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/IDCardLayout"
+          }
+        },
+        "required": [
+          "printer"
+        ]
+      },
+      "CardPrint": {
+        "type": "object",
+        "properties": {
+          "printer": {
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/IDCardLayout"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "monochrome",
+              "color"
+            ]
+          }
+        },
+        "required": [
+          "printer"
+        ]
+      },
+      "Upload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "area": {
+            "type": "string",
+            "description": "表格打印区域，如 A1:F30"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "portrait",
+              "landscape"
+            ]
+          },
+          "fit": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "PhotoOptions": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string"
+          },
+          "custom_paper": {
+            "$ref": "#/components/schemas/CustomPaper"
+          },
+          "n_up": {
+            "type": "integer"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/PhotoRect"
+          },
+          "rotate": {
+            "type": "integer"
+          },
+          "fit": {
+            "type": "string"
+          },
+          "scale_percent": {
+            "type": "integer"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/Margins"
+          },
+          "full_bleed": {
+            "type": "boolean"
+          },
+          "paper_type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "PhotoRect": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          }
+        }
+      },
+      "photoSheet": {
+        "type": "object",
+        "properties": {
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PhotoRect"
+            },
+            "nullable": true
+          }
+        }
+      },
+      "USBClaim": {
+        "type": "object",
+        "properties": {
+          "interface": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ScannerCapabilities": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "flatbed": {
+            "type": "boolean"
+          },
+          "adf": {
+            "type": "boolean"
+          },
+          "duplex": {
+            "type": "boolean"
+          },
+          "color_modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true
+          },
+          "max_width_mm": {
+            "type": "number"
+          },
+          "max_height_mm": {
+            "type": "number"
+          },
+          "paper_sizes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "output_formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "unknown": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ScannerInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "connection": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/ScannerCapabilities"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "model",
+          "connection",
+          "online",
+          "capabilities"
+        ]
+      },
+      "ScanParams": {
+        "type": "object",
+        "properties": {
+          "scanner": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "flatbed",
+              "adf"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "color",
+              "gray",
+              "bw"
+            ]
+          },
+          "resolution": {
+            "type": "integer",
+            "minimum": 75,
+            "maximum": 1200,
+            "default": 300
+          },
+          "paper": {
+            "type": "string",
+            "enum": [
+              "a4",
+              "a5",
+              "idcard",
+              "custom"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "jpg",
+              "png"
+            ]
+          },
+          "duplex": {
+            "type": "boolean"
+          },
+          "blank_page_removal": {
+            "type": "boolean"
+          },
+          "auto_crop": {
+            "type": "boolean"
+          },
+          "auto_rotate": {
+            "type": "boolean"
+          },
+          "enhance": {
+            "type": "boolean"
+          },
+          "region": {
+            "$ref": "#/components/schemas/ScanRegion"
+          }
+        },
+        "required": [
+          "scanner"
+        ],
+        "additionalProperties": false,
+        "description": "custom 纸张须提供 region，双面仅限 adf。"
+      },
+      "ScanRegion": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          }
+        }
+      },
+      "ScanJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scanner": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ScanParams"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "scanning",
+              "processing",
+              "completed",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "progress": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "pdf_ready": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "ocr_text": {
+            "type": "string"
+          },
+          "ocr_ready": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "scanner",
+          "params",
+          "status",
+          "progress",
+          "pdf_ready",
+          "ocr_ready",
+          "created_at",
+          "updated_at",
+          "expires_at"
+        ]
+      },
+      "preparedPhoto": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string"
+          },
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          },
+          "full_bleed": {
+            "type": "boolean"
+          },
+          "paper_type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "PreviewInfo": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "page_width_mm": {
+            "type": "number"
+          },
+          "page_height_mm": {
+            "type": "number"
+          },
+          "width_px": {
+            "type": "integer"
+          },
+          "height_px": {
+            "type": "integer"
+          },
+          "max_preview_pages": {
+            "type": "integer"
+          },
+          "page_sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewPage"
+            },
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "pages",
+          "max_preview_pages"
+        ]
+      },
+      "PreviewPage": {
+        "type": "object",
+        "properties": {
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          }
+        }
+      },
+      "Preset": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/PrintRequest"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "options",
+          "updated_at"
+        ]
+      },
+      "PaperPreset": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "width",
+          "height",
+          "unit",
+          "updated_at"
+        ]
+      },
+      "Printer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "device_uri": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "display_name",
+          "state"
+        ]
+      },
+      "PrintRequest": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": "string"
+          },
+          "printer": {
+            "type": "string"
+          },
+          "copies": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "duplex": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string"
+          },
+          "custom_paper": {
+            "$ref": "#/components/schemas/CustomPaper"
+          },
+          "paper_type": {
+            "type": "string"
+          },
+          "tray": {
+            "type": "string"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "scale_percent": {
+            "type": "integer"
+          },
+          "page_ranges": {
+            "type": "string"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/Margins"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark"
+          },
+          "preset": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomPaper": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "Margins": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "type": "number"
+          },
+          "bottom": {
+            "type": "number"
+          },
+          "left": {
+            "type": "number"
+          },
+          "right": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "Watermark": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "angle": {
+            "type": "integer"
+          },
+          "opacity": {
+            "type": "number"
+          },
+          "font_size": {
+            "type": "integer"
+          }
+        }
+      },
+      "StoredFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/preparedPhoto"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "filename",
+          "size",
+          "content_type",
+          "uploaded_at",
+          "expires_at"
+        ]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "relay_owner": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "file_id": {
+            "type": "string"
+          },
+          "cups_job_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "printer": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "submitting",
+              "queued",
+              "printing",
+              "paused",
+              "completed",
+              "cancelled",
+              "failed",
+              "unknown"
+            ]
+          },
+          "status_source": {
+            "type": "string"
+          },
+          "copies": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "duplex": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string"
+          },
+          "custom_paper": {
+            "$ref": "#/components/schemas/CustomPaper"
+          },
+          "paper_type": {
+            "type": "string"
+          },
+          "tray": {
+            "type": "string"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "scale_percent": {
+            "type": "integer"
+          },
+          "page_ranges": {
+            "type": "string"
+          },
+          "margins": {
+            "$ref": "#/components/schemas/Margins"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "idcard_layout": {
+            "$ref": "#/components/schemas/IDCardLayout"
+          },
+          "error": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "printer",
+          "status",
+          "copies",
+          "color",
+          "duplex",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "invoiceOptions": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string"
+          },
+          "n_up": {
+            "type": "integer"
+          },
+          "margin": {
+            "type": "number"
+          },
+          "scale": {
+            "type": "integer"
+          },
+          "landscape": {
+            "type": "boolean"
+          },
+          "center": {
+            "type": "boolean"
+          },
+          "ocr": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IDCardWarning": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "IDCardAdjust": {
+        "type": "object",
+        "properties": {
+          "rotate": {
+            "type": "integer"
+          },
+          "angle": {
+            "type": "number"
+          },
+          "scale": {
+            "type": "number"
+          },
+          "brightness": {
+            "type": "number"
+          },
+          "contrast": {
+            "type": "number"
+          },
+          "sharpen": {
+            "type": "number"
+          },
+          "gray": {
+            "type": "boolean"
+          },
+          "crop": {
+            "type": "string"
+          }
+        }
+      },
+      "IDCardSide": {
+        "type": "object",
+        "properties": {
+          "uploaded": {
+            "type": "boolean"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "auto": {
+            "type": "boolean"
+          },
+          "corners": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "nullable": true
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IDCardWarning"
+            },
+            "nullable": true
+          },
+          "adjust": {
+            "$ref": "#/components/schemas/IDCardAdjust"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "uploaded",
+          "auto"
+        ]
+      },
+      "IDCardSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "front": {
+            "$ref": "#/components/schemas/IDCardSide"
+          },
+          "back": {
+            "$ref": "#/components/schemas/IDCardSide"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "front",
+          "back",
+          "created_at",
+          "expires_at"
+        ]
+      },
+      "IDCardLayout": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "arrangement": {
+            "type": "string",
+            "enum": [
+              "same-page-vertical",
+              "same-page-horizontal",
+              "front-only",
+              "back-only",
+              "separate"
+            ]
+          },
+          "copies_per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "card_scale": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "110",
+              "120",
+              "fit",
+              "custom"
+            ]
+          },
+          "card_scale_percent": {
+            "type": "integer"
+          },
+          "gap_mm": {
+            "type": "number"
+          },
+          "margin_mm": {
+            "type": "number"
+          },
+          "border": {
+            "type": "boolean"
+          },
+          "rounded": {
+            "type": "boolean"
+          },
+          "crop_marks": {
+            "type": "boolean"
+          },
+          "labels": {
+            "type": "boolean"
+          },
+          "offset_x_mm": {
+            "type": "number"
+          },
+          "offset_y_mm": {
+            "type": "number"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark"
+          }
+        }
+      },
+      "PaperSize": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "raw_name": {
+            "type": "string"
+          },
+          "width_mm": {
+            "type": "number",
+            "nullable": true
+          },
+          "height_mm": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "Resolution": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "PrinterCapabilities": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "state_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "device_uri": {
+            "type": "string"
+          },
+          "color_supported": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "duplex_supported": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "duplex_modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "paper_sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaperSize"
+            },
+            "nullable": true
+          },
+          "default_paper_size": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "raw_name": {
+                "type": "string"
+              },
+              "width_mm": {
+                "type": "number",
+                "nullable": true
+              },
+              "height_mm": {
+                "type": "number",
+                "nullable": true
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "paper_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "input_trays": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Resolution"
+            },
+            "nullable": true
+          },
+          "print_qualities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "max_copies": {
+            "type": "integer"
+          },
+          "device_max_copies": {
+            "type": "integer"
+          },
+          "effective_max_copies": {
+            "type": "integer"
+          },
+          "borderless_supported": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "document_formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "marker_levels": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "nullable": true
+          },
+          "marker_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "marker_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "accepting_jobs": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "queued_job_count": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "fallback_reason": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "display_name",
+          "state",
+          "state_reasons",
+          "color_supported",
+          "duplex_supported",
+          "duplex_modes",
+          "paper_sizes",
+          "default_paper_size",
+          "paper_types",
+          "input_trays",
+          "resolutions",
+          "print_qualities",
+          "max_copies",
+          "device_max_copies",
+          "effective_max_copies",
+          "borderless_supported",
+          "document_formats",
+          "marker_levels",
+          "marker_names",
+          "marker_types",
+          "accepting_jobs",
+          "queued_job_count",
+          "source",
+          "updated_at"
+        ]
+      },
+      "relayDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "firmware_version": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "last_seen",
+          "online"
+        ]
+      },
+      "ConsoleError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "LayoutResult": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "integer"
+          },
+          "page_w_mm": {
+            "type": "number"
+          },
+          "page_h_mm": {
+            "type": "number"
+          },
+          "card_w_mm": {
+            "type": "number"
+          },
+          "card_h_mm": {
+            "type": "number"
+          },
+          "scale": {
+            "type": "number"
+          },
+          "dpi": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pages",
+          "page_w_mm",
+          "page_h_mm",
+          "card_w_mm",
+          "card_h_mm",
+          "scale",
+          "dpi"
+        ]
+      },
+      "CardUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "JobResult": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          }
+        },
+        "required": [
+          "job"
+        ]
+      },
+      "ScanResult": {
+        "type": "object",
+        "properties": {
+          "scan": {
+            "$ref": "#/components/schemas/ScanJob"
+          }
+        },
+        "required": [
+          "scan"
+        ]
+      },
+      "CardResult": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/IDCardSession"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "CardSideResult": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/IDCardSide"
+          },
+          "session": {
+            "$ref": "#/components/schemas/IDCardSession"
+          }
+        },
+        "required": [
+          "side",
+          "state",
+          "session"
+        ]
+      },
+      "Deleted": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "Ok": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "PhotoUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "minItems": 1,
+            "maxItems": 9
+          },
+          "options": {
+            "$ref": "#/components/schemas/PhotoOptions"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "InvoiceUpload": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "minItems": 1,
+            "maxItems": 10
+          },
+          "options": {
+            "$ref": "#/components/schemas/invoiceOptions"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      }
+    }
+  }
+}

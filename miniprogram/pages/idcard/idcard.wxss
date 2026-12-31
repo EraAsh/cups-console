@@ -1,0 +1,5 @@
+.side{display:flex;align-items:center;justify-content:space-between;gap:16rpx;padding:20rpx;border:1rpx dashed #afc0c6;border-radius:16rpx;margin-bottom:18rpx;min-height:120rpx}
+.dark .side{border-color:#607882}
+.thumb{width:300rpx;height:190rpx;border-radius:12rpx;background:#eef2f4}
+.center{text-align:center;margin:8rpx 0 4rpx}
+.card .preview image{width:100%;height:640rpx}

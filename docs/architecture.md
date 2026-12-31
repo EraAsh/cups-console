@@ -1,5 +1,7 @@
 # 架构设计
 
+微信小程序通过 `/api/v1/miniprogram` 前缀和轮换的短期 Bearer 会话调用完整版；原有 Web、OpenWrt 与 ESP32 接口保持独立。上传限制、限流和请求范围见 [小程序接入部署文档](miniprogram.md) 与 [OpenAPI](openapi.json)。
+
 ESP32 仅做流式 HTTP 代理：配网持久化到 NVS；设备独立令牌和打印任务所有权在 Go 服务校验；注册持久化，在线状态由短期心跳决定。CUPS 队列仍在服务端。详见 [ESP32 接入](esp32.md)。
 
 ## OpenWrt 轻量版

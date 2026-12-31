@@ -1,5 +1,7 @@
 # CUPS 打印控制台 MVP
 
+微信小程序源码位于 `miniprogram/`，接口见 [`docs/miniprogram.md`](docs/miniprogram.md)；完整 OpenAPI 规范在 [`docs/openapi.json`](docs/openapi.json)。需在微信开发者工具中填写自己的 AppID，并为公网配置 HTTPS 合法域名。
+
 ESP32 实验性打印代理见 [刷机、配网与接口说明](docs/esp32.md)。
 
 ## OpenWrt 轻量版

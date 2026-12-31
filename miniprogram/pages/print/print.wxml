@@ -1,0 +1,17 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <view class="row"><text class="label">文件</text><text class="muted">{{fileName || '未选择'}}</text></view>
+    <button class="btn" bindtap="chooseFile" disabled="{{busy}}">{{fileName ? '更换文件' : '选择文件'}}</button>
+    <view class="muted hint">支持 PDF、图片和文本，单个文件不超过 8 MiB。</view>
+  </view>
+  <view class="card">
+    <view class="row"><text class="label">打印队列</text><picker class="picker" mode="selector" range="{{printerNames}}" value="{{printerIndex}}" bindchange="onPrinter" disabled="{{busy||!printerNames.length}}"><view>{{printerNames[printerIndex] || '未检测到打印机'}}</view></picker></view>
+    <view class="row"><text class="label">打印预设</text><picker class="picker" range="{{presetNames}}" value="{{presetIndex}}" disabled="{{busy}}" bindchange="onPreset"><view>{{presetNames[presetIndex]}}</view></picker></view>
+    <view class="row"><text class="label">纸张</text><picker class="picker" mode="selector" range="{{paperNames}}" value="{{paperIndex}}" bindchange="onPaper" disabled="{{busy}}"><view>{{paperNames[paperIndex]}}</view></picker></view>
+    <view class="row"><text class="label">份数</text><view class="stepper"><button bindtap="dec" disabled="{{busy||copies<=1}}">−</button><text>{{copies}}</text><button bindtap="inc" disabled="{{busy||copies>=99}}">＋</button></view></view>
+    <view class="row"><text class="label">颜色</text><picker class="picker" mode="selector" range="{{colorNames}}" value="{{colorIndex}}" bindchange="onColor" disabled="{{busy}}"><view>{{colorNames[colorIndex]}}</view></picker></view>
+    <view class="row"><text class="label">双面</text><picker class="picker" mode="selector" range="{{duplexNames}}" value="{{duplexIndex}}" bindchange="onDuplex" disabled="{{busy}}"><view>{{duplexNames[duplexIndex]}}</view></picker></view>
+    <button class="btn primary" bindtap="submit" disabled="{{busy||!printerNames.length||!filePath}}">{{busy ? busyText : '提交打印'}}</button>
+    <view class="msg {{error ? 'error' : ''}}" wx:if="{{message||error}}">{{error || message}}</view>
+  </view>
+</view>

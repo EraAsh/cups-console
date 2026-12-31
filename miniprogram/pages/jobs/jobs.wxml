@@ -1,0 +1,19 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <view class="topbar"><text class="title">任务记录</text><text class="muted">{{jobs.length}} 条</text></view>
+    <button class="btn" bindtap="reload" disabled="{{busy}}">{{busy ? '正在刷新…' : '刷新任务'}}</button>
+    <view class="msg error" wx:if="{{actionError}}">{{actionError}}</view>
+    <view class="msg error" wx:if="{{error}}">{{error}}</view>
+  </view>
+  <view class="card">
+    <view class="empty" wx:if="{{!busy && !jobs.length}}">暂无任务</view>
+    <view class="job" wx:for="{{jobs}}" wx:key="id">
+      <view class="job-name">{{item.filename || item.kindLabel}}</view>
+      <view class="job-meta"><text class="muted">{{item.printer}} · {{item.kindLabel}}</text><text class="chip {{item.statusClass}}">{{item.statusName}}</text></view>
+      <view class="msg error" wx:if="{{item.error}}">{{item.error}}</view>
+      <view class="actions" wx:if="{{item.actions.length}}">
+        <button wx:for="{{item.actions}}" wx:for-item="act" wx:key="action" class="btn {{act.warn ? 'warn' : ''}}" data-id="{{item.id}}" data-action="{{act.action}}" bindtap="act" disabled="{{acting||busy||item.busy}}">{{act.label}}</button>
+      </view>
+    </view>
+  </view>
+</view>

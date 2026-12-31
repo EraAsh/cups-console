@@ -1,0 +1,29 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <view class="topbar">
+      <text class="title">CUPS 打印</text>
+      <text class="chip {{connected ? '' : 'off'}}">{{connected ? '已连接' : (configured ? '未连接' : '未配置')}}</text>
+    </view>
+    <view class="muted" wx:if="{{configured}}">{{server}}</view>
+    <view class="muted" wx:else>请先到设置页填写服务器地址并登录。</view>
+    <view class="msg error" wx:if="{{error}}">{{error}}</view>
+    <view class="btn-group">
+      <button class="btn" bindtap="refresh">刷新状态</button>
+      <button class="btn primary" bindtap="goSettings">{{configured ? '账号设置' : '开始配置'}}</button>
+    </view>
+  </view>
+  <view class="card">
+    <view class="row"><text class="label">打印机</text><text>{{printerCount}} 台</text></view>
+    <view class="row"><text class="label">扫描仪</text><text>{{scannerCount}} 台</text></view>
+    <view class="row" wx:if="{{printers.length}}"><text class="label">默认队列</text><text>{{printers[0].name}}</text></view>
+    <view class="muted" wx:if="{{!loading && connected && !scannerCount}}">未检测到扫描仪，请确认设备已连接并刷新。</view>
+    <view class="loading" wx:if="{{loading}}">正在读取设备状态…</view>
+  </view>
+  <view class="quick">
+    <view class="quick-item" bindtap="goPrint"><text class="quick-name">普通打印</text><text class="muted">选择文件并提交打印</text></view>
+    <view class="quick-item" bindtap="goIdcard"><text class="quick-name">身份证排版</text><text class="muted">拍照上传正反面</text></view>
+    <view class="quick-item" bindtap="goScan"><text class="quick-name">扫描</text><text class="muted">预览并下载扫描件</text></view>
+    <view class="quick-item" bindtap="goJobs"><text class="quick-name">任务记录</text><text class="muted">查看状态、取消、重试</text></view>
+  </view>
+  <view class="muted tip">提交打印后请在任务页确认状态；提交成功不代表已经出纸。</view>
+</view>

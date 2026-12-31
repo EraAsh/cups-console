@@ -1,0 +1,1 @@
+{"desc":"私有打印工具，不参与索引","rules":[{"action":"disallow","page":"*"}]}

@@ -1,0 +1,18 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <view class="title">服务器与账号</view>
+    <view class="row"><text class="label">服务器</text><input class="input" value="{{server}}" placeholder="https://print.example" bindinput="onServer" disabled="{{busy}}" /></view>
+    <view class="muted">局域网可用 http，公网请使用 HTTPS。不预置任何默认地址或凭据。</view>
+    <view class="row"><text class="label">账号</text><input class="input" value="{{username}}" placeholder="控制台用户名" bindinput="onUser" disabled="{{busy}}" /></view>
+    <view class="row"><text class="label">密码</text><input class="input" password="{{true}}" value="{{password}}" placeholder="控制台密码" bindinput="onPass" disabled="{{busy}}" /></view>
+    <button class="btn primary" bindtap="login" disabled="{{busy}}">{{busy ? '正在连接…' : (loggedIn ? '重新登录' : '登录')}}</button>
+    <button class="btn" bindtap="test" disabled="{{busy}}">测试服务器可达性</button>
+    <button class="btn" wx:if="{{loggedIn}}" bindtap="logout" disabled="{{busy}}">退出登录</button>
+    <view class="msg {{error ? 'error' : ''}}" wx:if="{{message||error}}">{{error || message}}</view>
+  </view>
+  <view class="card">
+    <view class="title">外观</view>
+    <view class="row"><text class="label">主题</text><picker class="picker" mode="selector" range="{{themeNames}}" value="{{themeIndex}}" bindchange="onTheme"><view>{{themeNames[themeIndex]}}</view></picker></view>
+    <view class="muted">深浅主题可跟随系统，也可手动指定。</view>
+  </view>
+</view>

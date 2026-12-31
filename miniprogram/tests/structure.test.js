@@ -1,0 +1,15 @@
+const fs = require('fs'), path = require('path'), assert = require('assert')
+const root = path.join(__dirname, '..')
+const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'))
+for (const page of app.pages) {
+  for (const ext of ['.json', '.wxml', '.wxss', '.js']) assert.ok(fs.existsSync(path.join(root, page + ext)), page + ext)
+  JSON.parse(fs.readFileSync(path.join(root, page + '.json'), 'utf8'))
+  const wxml = fs.readFileSync(path.join(root, page + '.wxml'), 'utf8'), js = fs.readFileSync(path.join(root, page + '.js'), 'utf8')
+  for (const m of wxml.matchAll(/bind(?:tap|change|input)="(\w+)"/g)) assert.ok(new RegExp('\\b' + m[1] + '\\s*\\(').test(js), page + ' missing handler ' + m[1])
+  assert.ok(!/TODO|FIXME/.test(wxml + js))
+}
+for (const t of app.tabBar.list) for (const k of ['iconPath', 'selectedIconPath']) assert.ok(fs.existsSync(path.join(root, t[k])), t[k])
+const cfg = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8')); assert.equal(cfg.miniprogramRoot, './')
+const src = require('child_process').execSync('cat ' + JSON.stringify(root) + '/**/*.js ' + JSON.stringify(root) + '/*.js 2>/dev/null || true').toString()
+assert.ok(!/192\.168\.|https?:\/\/(?!x)/.test(fs.readFileSync(path.join(root, 'app.js'), 'utf8')))
+console.log('miniprogram structure: OK', app.pages.length, 'pages')

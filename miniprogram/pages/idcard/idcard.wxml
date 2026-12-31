@@ -1,0 +1,16 @@
+<view class="page {{theme}}">
+  <view class="card">
+    <view class="muted">请分别拍摄或选择已拍好的身份证正反面。图片会上传到你的控制台，仅用于本地排版打印。</view>
+  </view>
+  <view class="card">
+    <view class="side" bindtap="pickFront"><text class="label">正面</text><image wx:if="{{frontPath}}" class="thumb" src="{{frontPath}}" mode="aspectFit"/><text wx:else class="muted">点击拍照或选择图片</text></view>
+    <view class="side" bindtap="pickBack"><text class="label">反面</text><image wx:if="{{backPath}}" class="thumb" src="{{backPath}}" mode="aspectFit"/><text wx:else class="muted">点击拍照或选择图片</text></view>
+    <view class="row"><text class="label">打印队列</text><picker class="picker" mode="selector" range="{{printerNames}}" value="{{printerIndex}}" bindchange="onPrinter" disabled="{{busy||!printerNames.length}}"><view>{{printerNames[printerIndex] || '未检测到打印机'}}</view></picker></view>
+    <button class="btn" bindtap="generate" disabled="{{busy||!frontPath||!backPath||!printerNames.length}}">{{busy && busyText==='正在生成排版…' ? '正在生成排版…' : '生成排版预览'}}</button>
+    <view class="preview" wx:if="{{previewPath}}"><image src="{{previewPath}}" mode="aspectFit" bindload="loaded" data-path="{{previewPath}}" bindtap="previewImage"/></view>
+    <view class="muted center" wx:if="{{previewPath}}">A4 纵向 · 每面 85.6 × 54 毫米 · 请核对方向与边距</view>
+    <button class="btn primary" bindtap="submit" disabled="{{busy||!ready||!previewPath}}">{{busy && busyText==='正在提交打印…' ? '正在提交打印…' : '确认打印这一版'}}</button>
+    <button class="btn" bindtap="reset" disabled="{{busy}}">清空图片并删除服务端会话</button>
+    <view class="msg {{error ? 'error' : ''}}" wx:if="{{message||error}}">{{error || message}}</view>
+  </view>
+</view>
