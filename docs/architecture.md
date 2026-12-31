@@ -1,5 +1,9 @@
 # 架构设计
 
+## 照片和发票打印
+
+认证后向 `/api/v1/photos/prepare` 或 `/api/v1/invoices/prepare` 发送 multipart：重复 `file` 加单个 `options` JSON。Go 限制字节和并发，照片由 Pillow 解码、Go 写入 PDF；发票由隔离的短期进程使用 Pillow、Poppler 和受限 OFD 解析器，按需调用 Tesseract。返回 file_id 与 preview_url，OCR 结果仅随响应返回。预览和 `/api/v1/print-jobs` 共用同一文件，后端锁定版式并核验设备能力。原件请求结束即清理，生成文件使用通用名称、私有权限，保留期 30 分钟，定期清理。
+
 ## Vue 控制台
 
 Vite 产物由 Go 嵌入，新版使用同源 `/api/v1` 与 HttpOnly Cookie；旧页通过 `/legacy*` 保留。扫描先生成任务，再轮询、预览；复印在用户确认后调用该扫描任务的 `/copy`。证件只允许使用 `/idcards` 的专用打印端点。
@@ -135,7 +139,7 @@ stateDiagram-v2
 6. Docker 与 CUPS 集成
 7. Vue 3 前端迁移和 PDF 预览
 8. SQLite、鉴权、SSE
-9. Office、照片、证件、发票
+9. Office
 10. eSCL/SANE 扫描与复印
 
 ## 兼容性风险
