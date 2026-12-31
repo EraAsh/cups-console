@@ -198,6 +198,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/legacy/idcard", s.idcardPage)
 	mux.HandleFunc("/legacy/scan", s.scanPage)
 	mux.HandleFunc("/legacy", s.legacyIndex)
+	mux.HandleFunc("/photo", s.spa)
+	mux.HandleFunc("/invoice", s.spa)
 	mux.HandleFunc("/idcard", s.spa)
 	mux.HandleFunc("/scan", s.spa)
 	mux.HandleFunc("/", s.index)
@@ -212,6 +214,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.printerCapabilities(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/files":
 		s.upload(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/invoices/prepare":
+		s.prepareInvoices(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/photos/prepare":
 		s.preparePhotos(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/print-jobs":
@@ -451,6 +455,9 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 		PageRanges: request.PageRanges, Margins: request.Margins, Watermark: request.Watermark, Preset: request.Preset}
 	if file.Photo != nil {
 		job.Kind = "photo"
+		if file.Filename == "发票.pdf" {
+			job.Kind = "invoice"
+		}
 	}
 	if err := s.jobs.Add(job); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
