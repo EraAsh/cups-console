@@ -1,0 +1,15 @@
+menu "CUPS relay"
+config CUPS_ALLOW_HTTP
+    bool "Allow plaintext upstream HTTP (trusted isolated LAN only)"
+    default n
+config CUPS_MDNS_SERVICE
+    string "mDNS service type (informational)"
+    default "_cups-console"
+config CUPS_OTA_PATH
+    string "Firmware HTTPS path on configured upstream (empty disables OTA)"
+    default ""
+    help
+        Use a fixed absolute path, e.g. /firmware/esp32.bin. The image is
+        fetched by an explicit authenticated local POST. Unsigned builds
+        cannot execute OTA through this firmware.
+endmenu

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUPS 中继配置</title>
+<h1>CUPS 中继配置</h1>
+<p>请确认控制台地址。设备不会自动信任 mDNS 广播的服务。</p>
+<form id="setup" autocomplete="off">
+  <p><label>Wi-Fi 名称 <input name="ssid" required maxlength="32"></label></p>
+  <p><label>Wi-Fi 密码（开放网络留空） <input name="wifi_password" type="password" maxlength="63"></label></p>
+  <p><label>控制台源地址 <input name="origin" required maxlength="260" placeholder="https://print.example"></label></p>
+  <p><label>设备令牌 <input name="upstream_token" type="password" required maxlength="160" placeholder="deviceID.secret"></label></p>
+  <p><label>本地中继密钥 <input name="relay_key" type="password" required minlength="24" maxlength="64" pattern="[A-Za-z0-9_\-]{24,64}"></label></p>
+  <p><button type="button" id="generate">生成并显示密钥</button> 请保存密钥；此后不会再次显示。</p>
+  <button id="save">保存并重启</button>
+</form>
+<p id="result" role="status"></p>
+<script>
+const form = document.getElementById('setup');
+const result = document.getElementById('result');
+const save = document.getElementById('save');
+document.getElementById('generate').onclick = () => {
+  const key = form.elements.relay_key;
+  key.value = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  key.type = 'text';
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  save.disabled = true;
+  try {
+    const response = await fetch('/configure', {method: 'POST', headers: {'X-CUPS-Setup': '1'}, body: new URLSearchParams(new FormData(form))});
+    result.textContent = response.ok ? '设置已保存，设备即将重启。' : '无法保存，请检查配置与输入长度。';
+    if (!response.ok) save.disabled = false;
+    else form.reset();
+  } catch {
+    result.textContent = '连接已中断。请先检查设备串口输出，再决定是否重试。';
+  }
+};
+</script>
+</html>
