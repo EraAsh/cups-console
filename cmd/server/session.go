@@ -105,6 +105,8 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimSpace(body.Token)
 	tokenOK := token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(s.config.APIToken)) == 1
+	s.passwordMu.RLock()
+	defer s.passwordMu.RUnlock()
 	userOK := s.config.AdminUser != "" && s.config.AdminPassword != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(body.Username)), []byte(s.config.AdminUser)) == 1
 	passOK := s.config.AdminPassword != "" && subtle.ConstantTimeCompare([]byte(body.Password), []byte(s.config.AdminPassword)) == 1
 	if !tokenOK && !(userOK && passOK) {
@@ -117,11 +119,13 @@ func (s *Server) sessionCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sessionCookie(w, r, id, exp)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "expires_at": exp})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "expires_at": exp, "password_change_required": s.config.AdminPassword == "admin"})
 }
 
 func (s *Server) sessionStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session": true})
+	s.passwordMu.RLock()
+	defer s.passwordMu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "session": true, "password_change_required": s.config.AdminPassword == "admin"})
 }
 
 func (s *Server) sessionPasswordChange(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +137,8 @@ func (s *Server) sessionPasswordChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New("新密码长度须为 12 到 256 字符"))
 		return
 	}
+	s.passwordMu.Lock()
+	defer s.passwordMu.Unlock()
 	if subtle.ConstantTimeCompare([]byte(body.Current), []byte(s.config.AdminPassword)) != 1 {
 		writeError(w, http.StatusUnauthorized, errors.New("当前密码错误"))
 		return

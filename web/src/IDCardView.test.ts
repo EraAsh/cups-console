@@ -7,10 +7,11 @@ const id = 'a'.repeat(32)
 const session = `${base}/${id}`
 const calls: {path:string; body:any; method:string}[] = []
 const onPrinted = vi.fn()
-function setup(rejectPrint = false) {
+function setup(rejectPrint = false, colorModes = ['Color', 'Gray', 'Lineart']) {
   vi.stubGlobal('fetch', async (path:string, init:RequestInit) => {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
     calls.push({path, body, method:init.method || 'GET'})
+    if (path === '/api/v1/scanners/S/capabilities') return Response.json({scanner:{id:'S', capabilities:{color_modes:colorModes, resolutions:[300,600]}}})
     if (path.endsWith('/capabilities')) return Response.json({capabilities:{color_supported:false}})
     if (path === base) return Response.json({session:{id}})
     if (path.endsWith('/layout')) return Response.json({layout:{pages:1}})
@@ -63,6 +64,7 @@ it('posts original pixel points and explicit adjustments; never emits on print f
   async function click(action:string) {
     await view.get(`[data-action="${action}"]`).trigger('click'); await flushPromises()
   }
+  await flushPromises()
   await click('scan')
   const upload = view.get('[data-side=front] input[type=file]:not([capture])')
   Object.defineProperty(upload.element,'files',{value:[new File(['photo'],'other.jpg')]})
@@ -71,7 +73,7 @@ it('posts original pixel points and explicit adjustments; never emits on print f
   expect(calls.at(-1)?.path).toBe(`${session}/front/scan`)
   await click('detect')
   expect(calls.at(-1)?.path).toBe(`${session}/front/detect`)
-  await view.get('input[aria-label="正面左上 X"]').setValue(3)
+  await view.get('input[aria-label="正面左上横坐标"]').setValue(3)
   await click('corners')
   expect(calls.at(-1)).toMatchObject({path:`${session}/front/corners`,body:{points:[[3,0],[80,0],[80,50],[0,50]]}})
   await view.get('select[name=rotate]').setValue('90'); await click('adjust')
@@ -80,5 +82,65 @@ it('posts original pixel points and explicit adjustments; never emits on print f
   await view.get('select[name=arrangement]').setValue('front-only'); await click('layout')
   await view.get('img[alt="排版预览"]').trigger('load'); await click('print')
   expect(view.text()).toContain('设备离线'); expect(onPrinted).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('disables unsupported scan choices and sends lowercase modes', async () => {
+  const view = setup(false, ['Grayscale8', 'Lineart', 'Unknown'])
+  await flushPromises()
+  const mode = view.get('select[name=scan-mode]')
+  expect(mode.get('option[value=color]').element).toHaveProperty('disabled', true)
+  expect(view.get('select[name=scan-resolution] option[value="150"]').element).toHaveProperty('disabled', true)
+  for (const value of ['gray', 'bw']) {
+    await mode.setValue(value)
+    await view.get('[data-side=front] [data-action=scan]').trigger('click')
+    await flushPromises()
+    expect(calls.at(-1)).toEqual({path:`${session}/front/scan`,method:'POST',body:{scanner:'S',mode:value,resolution:300}})
+  }
+  view.unmount()
+})
+
+it('keeps clear visible but disabled when there is no session', async () => {
+  const view = setup()
+  await flushPromises()
+  const clear = view.get('[data-action=clear]')
+  expect(clear.element).toHaveProperty('disabled', true)
+  await clear.trigger('click')
+  expect(calls.some(call => call.method === 'DELETE')).toBe(false)
+  await view.get('[data-side=front] [data-action=scan]').trigger('click')
+  await flushPromises()
+  expect(clear.element).toHaveProperty('disabled', false)
+  await clear.trigger('click')
+  await flushPromises()
+  expect(calls.at(-1)).toMatchObject({path:session, method:'DELETE'})
+  expect(clear.element).toHaveProperty('disabled', true)
+  view.unmount()
+})
+
+it('reviews a rear-camera capture and applies visible adjustments to its preview', async () => {
+  const view = setup()
+  const side = view.get('[data-side=front]')
+  const capture = side.get('input[type=file][capture=environment]')
+  const picker = vi.spyOn(capture.element as HTMLInputElement, 'click').mockImplementation(() => {})
+  await side.get('[data-action=camera]').trigger('click')
+  expect(picker).toHaveBeenCalledOnce()
+  Object.defineProperty(capture.element, 'files', {value:[new File(['photo'], 'capture.jpg', {type:'image/jpeg'})]})
+  await capture.trigger('change')
+  await flushPromises()
+  expect(calls.at(-1)?.path).toBe(`${session}/front/image`)
+  expect(calls.at(-1)?.body.get('file').name).toBe('capture.jpg')
+  expect(side.text()).toContain('已拍摄，请核对')
+  expect(side.text()).toContain('左上 → 右上 → 右下 → 左下')
+  const brightness = side.get('input[name=brightness]')
+  expect(brightness.isVisible()).toBe(true)
+  const result = () => side.get('img.result').attributes('src')
+  const initialPreview = result()
+  await brightness.setValue('1.25')
+  expect(side.text()).toContain('调节尚未应用')
+  await side.get('[data-action=adjust]').trigger('click')
+  await flushPromises()
+  expect(calls.at(-1)).toMatchObject({path:`${session}/front/adjust`,body:{brightness:1.25}})
+  expect(result()).not.toBe(initialPreview)
+  expect(side.text()).not.toContain('调节尚未应用')
   view.unmount()
 })

@@ -32,6 +32,7 @@ type Server struct {
 	presetsStore      *PresetStore
 	paperPresetsStore *PaperPresetStore
 	cups              *CUPSClient
+	passwordMu        sync.RWMutex
 	syncMu            sync.Mutex
 	capMu             sync.Mutex
 	capabilities      map[string]capabilityCacheEntry

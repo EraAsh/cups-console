@@ -49,3 +49,22 @@ it('creates, edits, applies and deletes flat print presets; returns to login on 
     expect(w.find('input[type=password]').exists()).toBe(true)
   } finally {w.unmount()}
 })
+
+it('shows connection progress, localized tasks and validates preset names', async()=>{
+ history.replaceState(null,'','/')
+ let finish!:()=>void
+ const ready=new Promise<void>(resolve=>finish=resolve)
+ vi.stubGlobal('fetch',async(url:string)=>{
+   if(url.endsWith('/devices'))await ready
+   return Response.json(url.endsWith('/session')?{password_change_required:true}:url.endsWith('/print-jobs')?{jobs:Array.from({length:11},(_,i)=>({id:String(i),filename:`文档${i}`,kind:'copy',status:'completed'}))}:{})
+ })
+ const wrapper=mount(App)
+ try{
+   await flushPromises();expect(wrapper.text()).toContain('正在连接设备');expect(wrapper.find('.stats').exists()).toBe(false)
+   finish();await flushPromises();expect(wrapper.text()).toContain('初始密码')
+   const go=(s:string)=>wrapper.findAll('nav button').find(b=>b.text().includes(s))!.trigger('click')
+   await go('任务');expect(wrapper.get('.table').text()).toContain('已完成');expect(wrapper.findAll('.tr:not(.th)')).toHaveLength(10)
+   await wrapper.get('input[type=search]').setValue('文档10');expect(wrapper.findAll('.tr:not(.th)')).toHaveLength(1)
+   await go('预设');await wrapper.get('.preset-editor input').setValue('   ');expect(wrapper.get('.preset-editor button').attributes('disabled')).toBeDefined()
+ }finally{wrapper.unmount();history.replaceState(null,'','/')}
+})
