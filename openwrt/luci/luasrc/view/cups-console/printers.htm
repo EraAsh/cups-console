@@ -1,4 +1,4 @@
 <%+header%>
-<h2>CUPS 轻量打印</h2>
-<div class="cbi-tabmenu"><a href="/cgi-bin/luci/admin/services/cups-console/status">状态</a> · <a href="/cgi-bin/luci/admin/services/cups-console/printers">打印机</a> · <a href="/cgi-bin/luci/admin/services/cups-console/scanners">扫描仪</a> · <a href="/cgi-bin/luci/admin/services/cups-console/jobs">任务</a> · <a href="/cgi-bin/luci/admin/services/cups-console/settings">设置</a> · <a href="/cups-console-lite.html">本地控制台</a></div>
-<p id="out">正在读取打印机…</p><script>fetch('/cgi-bin/luci/admin/services/cups-console/api?what=printers').then(r=>r.json()).then(x=>{document.getElementById('out').innerHTML=(x.devices||[]).map(d=>'<p>'+d.name+'</p>').join('')||'未发现打印机'}).catch(()=>document.getElementById('out').textContent='无法读取打印机')</script><%+footer%>
+<div id="cups-lite" data-page="printers" data-url="<%=luci.dispatcher.build_url('admin','services','cups-console','api')%>">正在读取…</div>
+<script src="<%=resource%>/cups-console-lite.js"></script>
+<%+footer%>

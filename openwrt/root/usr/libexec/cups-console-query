@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in health|devices|scanners|print-jobs) ;; *) exit 1;; esac
+. /lib/functions.sh
+config_load cups-console
+config_get ip main listen 127.0.0.1
+config_get port main port 18767
+config_get dir main data_dir /etc/cups-console
+config_get token main token ''
+case "$ip" in 0.0.0.0|::) ip=127.0.0.1;; *:*) ip="[$ip]";; esac
+[ -n "$token" ] || token=$(cat "$dir/api-token")
+case "$token" in *[!a-zA-Z0-9._~-]*|'') exit 1;; esac
+printf 'X-API-Token: %s\n' "$token" | curl -q --noproxy '*' --silent --max-time 12 --header @- --url "http://$ip:$port/api/v1/$1"

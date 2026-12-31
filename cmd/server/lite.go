@@ -44,7 +44,6 @@ func (s *Server) lightRoutes() http.Handler {
 	mux.Handle("DELETE /api/v1/session", s.authMiddleware(http.HandlerFunc(s.sessionDelete)))
 	mux.Handle("/api/v1/", s.authMiddleware(http.HandlerFunc(s.liteAPI)))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		debug.SetMemoryLimit(40 << 20)
 		b, _ := staticFiles.ReadFile("lite.html")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -69,6 +68,10 @@ func (s *Server) liteAPI(w http.ResponseWriter, r *http.Request) {
 	get := r.Method == "GET"
 	post := r.Method == "POST"
 	w.Header().Set("Cache-Control", "no-store")
+	if post && path == "scan" && liteSANE() && r.Header.Get("X-Requested-With") != "cups-lite" {
+		writeError(w, 403, errors.New("请使用轻量控制台扫描"))
+		return
+	}
 	if post && path == "files" {
 		select {
 		case liteWork <- struct{}{}:
@@ -77,6 +80,12 @@ func (s *Server) liteAPI(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 409, errors.New("设备忙"))
 			return
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, s.config.MaxUpload+(1<<16))
+		if err := r.ParseMultipartForm(128 << 10); err != nil {
+			writeError(w, 413, errors.New("上传格式无效或超过 8 MiB"))
+			return
+		}
+		defer r.MultipartForm.RemoveAll()
 		s.upload(w, r)
 		return
 	}
