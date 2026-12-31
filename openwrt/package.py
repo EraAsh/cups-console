@@ -27,7 +27,7 @@ for arch,(target,machine) in arches.items():
         (root/'etc/config/cups-console').chmod(0o600)
         size=sum(p.stat().st_size for p in root.rglob('*') if p.is_file())
         (ctrl/'control').write_text(f'''Package: cups-console-lite
-Version: 1.0.0-2
+Version: 1.0.0-3
 Architecture: {target}
 Maintainer: cups-console
 Depends: curl, luci-compat
@@ -38,7 +38,7 @@ Description: Embedded CUPS console (requires lp and lpstat for printing)
         (ctrl/'conffiles').write_text('/etc/config/cups-console\n')
         (tmp/'debian-binary').write_text('2.0\n')
         pack(tmp/'control.tar.gz',ctrl,['.']);pack(tmp/'data.tar.gz',root,['.'])
-        dst=out/f'cups-console-lite_1.0.0-2_{target}.ipk'
+        dst=out/f'cups-console-lite_1.0.0-3_{target}.ipk'
         pack(dst,tmp,['./debian-binary','./control.tar.gz','./data.tar.gz'])
         with tarfile.open(dst) as ipk:
             with tarfile.open(fileobj=ipk.extractfile('./data.tar.gz')) as payload:

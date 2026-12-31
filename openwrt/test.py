@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as t:
         assert (res.returncode==0)==ok
         if ok: assert '127.0.0.1:18767' in res.stdout and str(data) in res.stdout and 'CUPS_LITE_SCAN=0' in res.stdout
     print('UCI/procd translation OK')
-    pkg=next((src.parent/'dist/openwrt').glob('*1.0.0-2_x86_64.ipk'))
+    pkg=next((src.parent/'dist/openwrt').glob('*1.0.0-3_x86_64.ipk'))
     def install():
         with tarfile.open(pkg) as f:
             with tarfile.open(fileobj=f.extractfile('./control.tar.gz')) as ctrl:
