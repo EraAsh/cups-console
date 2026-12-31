@@ -125,9 +125,7 @@ func (s *Server) cleanupScans(now time.Time) {
 			if !e.IsDir() {
 				continue
 			}
-			s.scanJobs.mu.Lock()
 			_, known := s.scanJobs.jobs[e.Name()]
-			s.scanJobs.mu.Unlock()
 			if !known {
 				_ = os.RemoveAll(filepath.Join(s.scanRoot(), e.Name()))
 			}
@@ -606,16 +604,18 @@ func (s *Server) startScanJob(parent context.Context, p ScanParams, info Scanner
 	now := nowUTC()
 	job := &ScanJob{ID: id, Scanner: p.Scanner, Params: p, Status: "queued", CreatedAt: now, UpdatedAt: now, ExpiresAt: now.Add(scanTTL)}
 	dir := s.scanDir(id)
+	s.scanJobs.mu.Lock()
 	if err := os.MkdirAll(dir, 0700); err != nil {
+		s.scanJobs.mu.Unlock()
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	job.cancel = cancel
-	s.scanJobs.mu.Lock()
 	s.scanJobs.jobs[id] = job
+	snapshot := *job
 	s.scanJobs.mu.Unlock()
 	go s.runScanJob(ctx, job, info, dir)
-	return job, nil
+	return &snapshot, nil
 }
 
 func (s *Server) updateScanJob(id string, fn func(*ScanJob)) {

@@ -251,6 +251,25 @@ func TestScanRequiresAuthAndRejectsTraversal(t *testing.T) {
 	}
 }
 
+func TestScanCleanupKeepsLiveJob(t *testing.T) {
+	s := newTestServer(t)
+	id, _ := newID()
+	if err := os.MkdirAll(s.scanDir(id), 0700); err != nil {
+		t.Fatal(err)
+	}
+	s.scanJobs.jobs[id] = &ScanJob{ID: id, ExpiresAt: nowUTC().Add(time.Hour)}
+	done := make(chan struct{})
+	go func() { s.cleanupScans(nowUTC()); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("cleanup deadlocked with unexpired scan")
+	}
+	if _, err := os.Stat(s.scanDir(id)); err != nil || s.scanJobs.jobs[id] == nil {
+		t.Fatal("live scan removed")
+	}
+}
+
 func TestScanCleanupExpired(t *testing.T) {
 	s := newTestServer(t)
 	if err := os.MkdirAll(s.scanRoot(), 0700); err != nil {
