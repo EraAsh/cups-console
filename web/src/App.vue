@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { h } from 'vue'
-import { IconLayoutDashboard, IconPrinter, IconId, IconScan, IconCopy, IconListCheck, IconAdjustments, IconSettings, IconFileText, IconMenu2, IconMoon, IconSun, IconUpload, IconChevronRight } from '@tabler/icons-vue'
+import { IconPhoto, IconReceipt, IconLayoutDashboard, IconPrinter, IconId, IconScan, IconCopy, IconListCheck, IconAdjustments, IconSettings, IconFileText, IconMenu2, IconMoon, IconSun, IconUpload, IconChevronRight } from '@tabler/icons-vue'
+import Sheets from './Sheets.vue'
 import IDCardView from './IDCardView.vue'
 import ScanView from './ScanView.vue'
 import { api, errorMessage, setUnauthorizedHandler } from './api'
 import type { HealthStatus, Job, PrinterDevice, ScannerDevice, Preset, PaperPreset, Scan, PrinterCapabilities } from './types'
 
-type View = 'overview'|'print'|'idcard'|'scan'|'copy'|'jobs'|'presets'|'settings'
+type View = 'overview'|'photo'|'invoice'|'print'|'idcard'|'scan'|'copy'|'jobs'|'presets'|'settings'
 function initialDark(){
   try {
     const theme=localStorage.getItem('cups.theme')
@@ -17,20 +18,20 @@ function initialDark(){
 }
 function currentView(): View {
   const page = location.pathname.replace(/^\/|\/$/g, '')
-  return ['print','idcard','scan','copy','jobs','presets','settings'].includes(page) ? page as View : 'overview'
+  return ['print','photo','invoice','idcard','scan','copy','jobs','presets','settings'].includes(page) ? page as View : 'overview'
 }
 const view = ref<View>(currentView()); const dark = ref(initialDark()); const loading = ref(false); const error = ref(''); const offline = ref(false); const sessionOK = ref(false); const username=ref(''); const password=ref('')
 watch(dark,value=>{try{localStorage.setItem('cups.theme',value?'dark':'light')}catch{}})
 const printers = ref<PrinterDevice[]>([]); const scanners = ref<ScannerDevice[]>([]); const jobs = ref<Job[]>([]); const scans = ref<Scan[]>([]); const presets = ref<Preset[]>([]); const paperPresets = ref<PaperPreset[]>([]); const health = ref<HealthStatus>({})
 const selectedPrinter = ref(''); const selectedScanner = ref(''); const file = ref<File|null>(null); const copies = ref(1); const paper = ref('A4'); const color = ref('Black'); const duplex = ref('None'); const pages = ref(''); const activeMenu = ref(false); const pageType=ref(''); const tray=ref(''); const orientation=ref('portrait'); const scale=ref('fit'); const margins=ref<{top:number;bottom:number;left:number;right:number;unit?:string}|null>(null); const watermark=ref<{text:string;position?:string;angle?:number;opacity?:number;font_size?:number}|null>(null); const scalePercent=ref(100); const customWidth=ref(210); const customHeight=ref(297); const newPresetName=ref(''); const openedScan=ref(''); const currentPassword=ref(''); const newPassword=ref(''); const confirmPassword=ref('')
-const viewTitle = computed(() => ({overview:'设备总览',print:'普通打印',idcard:'身份证打印',scan:'扫描',copy:'复印',jobs:'任务列表',presets:'打印预设',settings:'设置'}[view.value]))
+const viewTitle = computed(() => ({overview:'设备总览',print:'普通打印',photo:'照片打印',invoice:'发票打印',idcard:'身份证打印',scan:'扫描',copy:'复印',jobs:'任务列表',presets:'打印预设',settings:'设置'}[view.value]))
 const scanListUnavailable=ref(false)
 const connected = ref(false)
 const mustChange = ref(false)
 const notice = ref('')
 function mediaLabel(v:string){const labels:Record<string,string>={auto:'自动',plain:'普通纸',stationery:'普通纸',manual:'手动进纸',tray1:'纸盒一',tray2:'纸盒二',main:'主纸盒',thick:'厚纸',thin:'薄纸',envelope:'信封',labels:'标签纸',recycled:'再生纸',default:'默认'};return labels[v.toLowerCase()]||v}
 const states: Record<string,string> = {completed:'已完成',cancelled:'已取消',failed:'失败',printing:'进行中',scanning:'进行中',processing:'进行中',queued:'排队中',pending:'排队中',paused:'已暂停',held:'已暂停',submitting:'提交中',unknown:'状态未知'}
-const kinds: Record<string,string> = {idcard:'身份证',copy:'复印',scan:'扫描',print:'普通打印'}
+const kinds: Record<string,string> = {photo:'照片打印',invoice:'发票打印',idcard:'身份证',copy:'复印',scan:'扫描',print:'普通打印'}
 const statusName=(v:string)=>states[v]||'状态未知'
 const scannerName=(id:string)=>scanners.value.find(s=>s.id===id && s.name && !s.name.includes(id) && !/^(sane:|brother\d*:|escl:)/i.test(s.name))?.name.replace(/\bscanner\b/gi,'扫描仪') || '扫描仪'
 const search=ref(''), filter=ref(''), page=ref(1)
@@ -42,7 +43,7 @@ const results=computed(()=>[
 const last=computed(()=>Math.max(1,Math.ceil(results.value.length/10)))
 watch(last,n=>page.value=Math.min(n,page.value))
 const online = computed(() => health.value.status === 'ok' || printers.value.length > 0)
-const nav = [{id:'overview',label:'总览',icon:IconLayoutDashboard},{id:'print',label:'普通打印',icon:IconPrinter},{id:'idcard',label:'身份证',icon:IconId},{id:'scan',label:'扫描',icon:IconScan},{id:'copy',label:'复印',icon:IconCopy},{id:'jobs',label:'任务',icon:IconListCheck},{id:'presets',label:'预设',icon:IconAdjustments},{id:'settings',label:'设置',icon:IconSettings}] as {id:View,label:string,icon:typeof IconPrinter}[]
+const nav = [{id:'overview',label:'总览',icon:IconLayoutDashboard},{id:'print',label:'普通打印',icon:IconPrinter},{id:'photo',label:'照片',icon:IconPhoto},{id:'invoice',label:'发票',icon:IconReceipt},{id:'idcard',label:'身份证',icon:IconId},{id:'scan',label:'扫描',icon:IconScan},{id:'copy',label:'复印',icon:IconCopy},{id:'jobs',label:'任务',icon:IconListCheck},{id:'presets',label:'预设',icon:IconAdjustments},{id:'settings',label:'设置',icon:IconSettings}] as {id:View,label:string,icon:typeof IconPrinter}[]
 function show(v: View){ view.value=v; activeMenu.value=false; openedScan.value=''; error.value='' }
 function select(v: View){ if(v!==view.value) history.pushState(null,'',v==='overview'?'/':'/'+v); show(v) }
 function onHistory(){show(currentView())}
@@ -111,6 +112,7 @@ function saveDefault(key:'printer'|'scanner'){try{localStorage.setItem('cups.def
 <template v-else><button v-if="['queued','printing','pending','processing'].includes(j.state)" @click="control(j.id,'pause')">暂停</button><button v-if="['paused','held'].includes(j.state)" @click="control(j.id,'resume')">继续</button><button v-if="['failed','cancelled'].includes(j.state)" @click="control(j.id,'retry')">重试</button><button v-if="['queued','pending','printing','paused','held','processing'].includes(j.state)" @click="control(j.id,'cancel')">取消</button></template></span></div></div>
 <div class="tools"><button class="secondary" :disabled="page<=1" @click="page--">上一页</button>第 {{page}} / {{last}} 页 · {{results.length}} 条<button class="secondary" :disabled="page>=last" @click="page++">下一页</button></div></div></section>
   <section class="content" v-else-if="view==='copy'"><label>扫描仪<select v-model="selectedScanner"><option v-for="s in scanners" :key="s.id" :value="s.id">{{scannerName(s.id)}}</option></select></label><label>打印机<select v-model="selectedPrinter"><option v-for="p in printers" :key="p.name" :value="p.name">{{p.name}}</option></select></label><ScanView :scanner="selectedScanner" :printer="selectedPrinter" :scan-id="openedScan" :copy="true" @printed="load()"/></section>
+  <section class="content" v-else-if="view==='photo'||view==='invoice'"><label>打印机<select v-model="selectedPrinter"><option v-for="p in printers" :key="p.name" :value="p.name">{{p.name}}</option></select></label><Sheets :key="view" :photo="view==='photo'" :printer="selectedPrinter" :cap="cap" @printed="select('jobs');load()"/></section>
   <section class="content" v-else-if="view==='idcard'"><label>打印机<select v-model="selectedPrinter"><option v-for="p in printers" :key="p.name" :value="p.name">{{p.name}}</option></select></label><label>扫描仪<select v-model="selectedScanner"><option v-for="s in scanners" :key="s.id" :value="s.id">{{scannerName(s.id)}}</option></select></label><IDCardView :printer="selectedPrinter" :scanner="selectedScanner" @printed="load()"/></section>
   <section class="content" v-else-if="view==='presets'"><PageTitle title="打印预设" sub="常用参数" desc="保存常用的打印参数组合"/><div class="panel table-panel"><div class="panel-head"><h3>我的预设</h3><span>保存当前打印参数</span></div><div class="field-row preset-editor"><label>预设名称<input v-model="newPresetName" placeholder="例如：黑白双面 A4"></label><button class="primary" :disabled="!canSavePreset" @click="savePreset">保存当前参数</button></div><p class="preset-summary">当前参数：{{printSummary(printOptions())}}<br><small v-if="!file">可直接保存当前设置，或到普通打印页调整参数。</small></p><Empty v-if="!presets.length" text="还没有保存的预设"/><div v-else class="preset-grid"><div v-for="p in presets" :key="p.name" class="preset"><b>{{p.name}}</b><small>{{printSummary(p.options||{})}}</small><button class="secondary" @click="applyPreset(p)">使用</button><button class="secondary" @click="newPresetName=p.name;applyPreset(p);notice='参数已载入，修改后点保存覆盖'">编辑</button><button class="secondary" @click="deletePreset(p.name)">删除</button></div></div></div></section>
   <section class="content" v-else><PageTitle title="设置" sub="个人偏好" desc="设备默认值与会话管理"/><div class="panel settings"><div><h3>默认设备</h3><label>默认打印机<select v-model="selectedPrinter" @change="saveDefault('printer')"><option value="">未设置</option><option v-for="p in printers" :value="p.name">{{p.name}}</option></select></label><label>默认扫描仪<select v-model="selectedScanner" @change="saveDefault('scanner')"><option value="">未设置</option><option v-for="s in scanners" :value="s.id">{{scannerName(s.id)}}</option></select></label></div><div><h3>安全</h3><p>首次登录后请立即更改默认密码，使用至少 12 个字符。</p><form @submit.prevent="changePassword"><label>当前密码<input v-model="currentPassword" type="password" autocomplete="current-password"></label><label>新密码（至少 12 位）<input v-model="newPassword" type="password" autocomplete="new-password" minlength="12"></label><label>确认新密码<input v-model="confirmPassword" type="password" autocomplete="new-password" minlength="12"></label><button class="secondary" :disabled="!currentPassword||newPassword.length<12||newPassword!==confirmPassword">更新密码</button></form></div><div><h3>会话与数据</h3><div class="setting-line"><span><b>会话状态</b><small>关闭浏览器后可重新登录</small></span><em class="badge completed">已连接</em></div><div class="setting-line"><span><b>临时文件</b><small>仅清理已过期的扫描和证件临时文件，不删除任务记录</small></span><button class="secondary" @click="cleanup">立即清理</button></div></div><div><h3>外观</h3><div class="setting-line"><span><b>深色模式</b><small>适合夜间使用</small></span><button class="secondary" role="switch" :aria-checked="dark" @click="dark=!dark">{{dark ? '关闭深色模式' : '开启深色模式'}}</button></div></div></div></section>
