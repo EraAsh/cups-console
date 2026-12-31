@@ -19,10 +19,13 @@ RUN set -eu; \
     printf '%s\n' 'path-exclude=/usr/share/doc/*' 'path-include=/usr/share/doc/*/copyright' 'path-exclude=/usr/share/man/*' 'path-exclude=/usr/share/locale/*' 'path-include=/usr/share/locale/zh*/*' 'path-include=/usr/share/locale/en*/*' > /etc/dpkg/dpkg.cfg.d/01_console; \
     apt-get -o Acquire::Retries=2 update; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      ca-certificates curl util-linux cups-daemon cups-client cups-filters cups-ppdc printer-driver-brlaser poppler-utils ghostscript \
+      ca-certificates curl util-linux cups cups-daemon cups-client cups-filters cups-ppdc printer-driver-brlaser poppler-utils ghostscript \
       python3-pil python3-numpy python3-uno python3-olefile fonts-wqy-zenhei fonts-liberation2 \
       sane-utils sane-airscan libusb-0.1-4 tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
       libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui; \
+    test -x /usr/lib/cups/backend-available/usb; \
+    ln -sf ../backend-available/usb /usr/lib/cups/backend/usb; \
+    test -x /usr/lib/cups/backend/usb; \
     curl -fsSL --retry 3 -o /tmp/cv.whl https://files.pythonhosted.org/packages/dd/5c/c139a7876099916879609372bfa513b7f1257f7f1a908b0bdc1c2328241b/opencv_python_headless-4.11.0.86-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl; \
     echo '0e0a27c19dd1f40ddff94976cfe43066fbbe9dfbb2ec1907d66c19caef42a57b  /tmp/cv.whl' | sha256sum -c -; \
     python3 -m zipfile -e /tmp/cv.whl /usr/local/lib/python3.11/dist-packages; \
