@@ -23,6 +23,7 @@ RUN apt-get update \
     && mkdir -p /data/uploads /app \
     && chown -R cupsconsole:cupsconsole /data /app \
     && chmod 700 /data /data/uploads
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=2 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui python3-uno python3-olefile fonts-liberation2 && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 COPY --from=build --chown=cupsconsole:cupsconsole /out/cups-console /usr/local/bin/cups-console
 COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY --chown=root:root watermark.py /usr/local/lib/cups-console/watermark.py

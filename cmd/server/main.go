@@ -92,7 +92,7 @@ func main() {
 		Handler:           server.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      90 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 	stopCleanup := make(chan struct{})
@@ -363,6 +363,11 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(header.Filename)), ".")
+	if _, ok := officeTypes[ext]; ok {
+		s.office(w, r, file, ext, header.Size)
+		return
+	}
 	stored, err := saveUpload(s.config.DataDir, header, file, s.config.MaxUpload)
 	if err != nil {
 		status := http.StatusBadRequest
