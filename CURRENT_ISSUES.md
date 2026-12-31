@@ -1,5 +1,7 @@
 # cups-console 当前问题清单
 
+ESP32 固件待真机核对供电、串口刷写、WPA2 配网、TLS、掉线恢复、运行峰值内存和 OTA。不要将编译通过视为真机支持。
+
 ## OpenWrt 轻量版
 
 OpenWrt 包面向 opkg；LuCI 依赖 luci-compat。尚需目标硬件实装验证，尤其是 CUPS 客户端可用性、SANE PNG、闪存空间和并发内存。

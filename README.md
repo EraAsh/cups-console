@@ -1,5 +1,7 @@
 # CUPS 打印控制台 MVP
 
+ESP32 实验性打印代理见 [刷机、配网与接口说明](docs/esp32.md)。
+
 ## OpenWrt 轻量版
 
 [OpenWrt 轻量版](docs/openwrt.md)：四架构静态 Go 程序、内嵌页面、procd、UCI 和 LuCI。完整版 Docker 保留 Office、OCR 和图像处理，不要把 NAS 镜像装到路由器。

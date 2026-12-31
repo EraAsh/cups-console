@@ -1,5 +1,7 @@
 # 架构设计
 
+ESP32 仅做流式 HTTP 代理：配网持久化到 NVS；设备独立令牌和打印任务所有权在 Go 服务校验；注册持久化，在线状态由短期心跳决定。CUPS 队列仍在服务端。详见 [ESP32 接入](esp32.md)。
+
 ## OpenWrt 轻量版
 
 轻量版以构建标签切换入口、资源和 API 白名单，复用 Go 任务与预设存储，浏览器本地身份证排版。LuCI 使用白名单助手查询状态，UCI 经 procd 传入配置。Docker 版通过无桌面 OpenCV、无 GUI Office 和同层清缓存精简，OpenCV wheel 和 Brother 驱动限定 amd64。
