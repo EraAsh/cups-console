@@ -153,11 +153,9 @@ func loadConfig() (Config, error) {
 	if adminUser == "" {
 		adminUser = "admin"
 	}
+	passwordPath := filepath.Join(dataDir, "admin-password")
 	if adminPassword == "" {
-		passwordPath := filepath.Join(dataDir, "admin-password")
-		if stored, readErr := os.ReadFile(passwordPath); readErr == nil {
-			adminPassword = strings.TrimSpace(string(stored))
-		} else if errors.Is(readErr, os.ErrNotExist) {
+		if _, err := os.Stat(passwordPath); errors.Is(err, os.ErrNotExist) {
 			adminPassword = "admin"
 			if err := os.MkdirAll(dataDir, 0700); err != nil {
 				return Config{}, err
@@ -165,6 +163,10 @@ func loadConfig() (Config, error) {
 			if err := os.WriteFile(passwordPath, []byte(adminPassword+"\n"), 0600); err != nil {
 				return Config{}, err
 			}
+		} else if err != nil {
+			return Config{}, err
+		} else if stored, readErr := os.ReadFile(passwordPath); readErr == nil {
+			adminPassword = strings.TrimSpace(string(stored))
 		} else {
 			return Config{}, readErr
 		}
