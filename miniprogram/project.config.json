@@ -1,9 +1,9 @@
 {
-  "description": "CUPS 控制台微信小程序",
+  "description": "印桥 PrintBridge 微信小程序",
   "miniprogramRoot": "./",
   "compileType": "miniprogram",
   "appid": "touristappid",
-  "projectname": "cups-console-miniprogram",
+  "projectname": "printbridge-miniprogram",
   "libVersion": "3.4.0",
   "setting": {
     "es6": true,

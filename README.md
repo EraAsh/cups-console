@@ -1,102 +1,158 @@
-# CUPS 打印控制台 MVP
+# 印桥 PrintBridge
 
-微信小程序源码位于 `miniprogram/`，接口见 [`docs/miniprogram.md`](docs/miniprogram.md)；完整 OpenAPI 规范在 [`docs/openapi.json`](docs/openapi.json)。需在微信开发者工具中填写自己的 AppID，并为公网配置 HTTPS 合法域名。
+**自托管的 CUPS 打印、扫描与任务控制台。** 支持 Docker 完整版、OpenWrt 轻量代理与实验性 ESP32 代理；仓库沿用 `EraAsh/cups-console` 地址，旧名仅用于说明仓库/历史兼容。
 
-ESP32 实验性打印代理见 [刷机、配网与接口说明](docs/esp32.md)。
+[![版本](https://img.shields.io/badge/release-开发中-blue)](https://github.com/EraAsh/cups-console/releases) [![许可证](https://img.shields.io/badge/license-MIT-green)](LICENSE) [![Docker](https://img.shields.io/badge/docker-self--hosted-2496ED?logo=docker&logoColor=white)](Dockerfile) [![架构](https://img.shields.io/badge/OpenWrt-amd64%20%7C%20arm64%20%7C%20armv7%20%7C%20mipsle-orange)](docs/openwrt.md)
 
-## OpenWrt 轻量版
+## 能做什么
 
-[OpenWrt 轻量版](docs/openwrt.md)：四架构静态 Go 程序、内嵌页面、procd、UCI 和 LuCI。完整版 Docker 保留 Office、OCR 和图像处理，不要把 NAS 镜像装到路由器。
+- **普通打印**：PDF、图片、文本上传与预览；纸张、纸盒、方向、缩放、页码、边距、份数、颜色、双面、水印与任务控制。
+- **证件**：正反面上传、A4 排版预览、确认后打印。
+- **扫描/复印**：SANE 扫描、状态、预览和下载；扫描完成并经用户确认后复印。
+- **照片与发票**：图片排版预览；发票裁边与 A4/A5 排版，OCR 可选。
+- **Office**：DOC/DOCX、XLS/XLSX、PPT/PPTX 转 PDF 预览与打印；Excel 打印区域及适应页面。
+- **轻量端**：OpenWrt 轻量网页、任务与预设；ESP32 固件当前为实验性代理。
+- **微信小程序**：六页原生源码和直连 API Mock 已提交；当前是 HTTPS 控制台直连版，云端中继尚未完成。
 
-## Office 文档
+## 界面预览
 
-普通打印可选择 DOC、DOCX、XLS、XLSX、PPT、PPTX，先生成 PDF 预览再打印。Excel 可填写 A1:F30 仅打印首表指定范围，留空沿用原设置；支持横纵方向、适应一页。
+以下截图来自已部署的旧版本 UI；品牌名切换后的截图和云端接入卡片尚未验收。
 
-## 照片和发票打印
+| 桌面浅色 | 手机浅色 |
+|---|---|
+| ![桌面浅色](docs/images/desktop-light.png) | ![手机浅色](docs/images/mobile-light.png) |
+| 桌面深色见 [报告截图](https://github.com/EraAsh/cups-console/releases) | 手机深色见 [报告截图](https://github.com/EraAsh/cups-console/releases) |
 
-打开 `/photo` 选择相册或拍照，选择纸张和每页格数。单张照片会重复填格，多张照片按选择顺序放置。JPG、PNG、WebP 每张最多 12 MB，每次最多 9 张、总计 36 MB，HEIC 请先转格式。尺寸指整张纸，不是单格。
+## 架构
 
-打开 `/invoice` 添加 PDF、简单图文 OFD 或图片。最多 10 个文件、合计 10 页和 25 MB。自动裁白边后按 A4 单张、双张或 A5 排列。两种上传还受站点限制。OCR 默认关闭。预览后核对方向、金额、印章和页数，再单击确认打印。仅用于打印副本，不作电子票据验真。
-
-## Vue 控制台
-
-新版 Vue 控制台默认入口为 `/`；旧版回退入口为 `/legacy`、`/legacy/scan`、`/legacy/idcard`。新版使用 HttpOnly Cookie 会话；默认设备设置仅保存在当前浏览器。
-
-本地 CUPS 打印控制台，支持 PDF/图片/TXT 上传、打印参数、任务状态和任务控制。
-
-## 安全默认值
-
-- 控制台默认监听 `127.0.0.1:18767`
-- Compose 默认只绑定 `127.0.0.1:18767` 和 `127.0.0.1:631`
-- 局域网访问必须显式修改绑定并继续使用 API Token，禁止暴露公网
-- 前端 Token 暂存 `localStorage`，多人共用浏览器存在风险
-
-## 已实现
-
-- Go 单体服务，前端静态资源嵌入
-- CUPS 队列发现和真实 `lp` 提交
-- PDF、PNG、JPG、WEBP、BMP、TIFF、TXT 上传
-- 份数、颜色、双面参数
-- CUPS Job ID 解析、后台同步和重启恢复
-- IPP `Get-Job-Attributes` 原生任务状态查询，失败回退 `lpstat` 并记录来源
-- IPP `Get-Printer-Attributes` 打印机能力接口，失败回退 `lpoptions` 并记录来源
-- 能力缓存默认 30 秒，支持 `?refresh=1` 手动刷新
-- 创建任务按能力拒绝不支持的颜色、双面方式和份数
-- 前端按能力限制颜色、双面和份数，并显示状态与能力来源
-- 能力解析和参数限制有 Mock 测试覆盖；独立 IPP/IPPS 网络打印机需要单独设备验证
-- 真机能力验证前必须确认 CUPS 队列和 USB 设备存在；空队列环境只证明 CUPS 服务运行，不能作为打印机能力验证
-- cancel、pause、resume、retry API
-- 重试保留份数、颜色、双面
-- 文件 ID 随机化、MIME 校验和过期清理
-- Docker 一体化容器，entrypoint 监督 cupsd 和 cups-console
-- healthcheck 同时检查控制台和 CUPS
-- 持久化 data、CUPS 配置、spool 和驱动目录
-
-## 尚未实现
-
-Office、SQLite、多用户角色、OpenWrt、ESP32、小程序。
-
-## 运行
-
-```bash
-make run
-# http://127.0.0.1:18767
+```mermaid
+flowchart LR
+  MP[微信小程序] -->|待实现：HTTPS API| CLOUD[云端中继]
+  CLOUD -->|待实现：WSS 长连接| AGENT[本地 PrintBridge Docker]
+  WEB[浏览器控制台] --> AGENT
+  ESP[实验性 ESP32 代理] -.可配置上游.-> AGENT
+  AGENT --> CUPS[CUPS]
+  CUPS --> PRINTER[打印机]
+  AGENT -.SANE.-> SCANNER[扫描仪]
 ```
 
-显式局域网访问示例：
+云端中继目前是设计目标，**还没有可部署的云端服务或稳定协议**。小程序现阶段直连用户配置的控制台地址。不要把 NINGE 的第三方云服务误认为本项目组件。
+
+## 部署方式
+
+### Docker 完整版（NAS/服务器）
+
+要求 Docker Compose、可访问的 CUPS 打印队列；本地 USB 打印机还需要映射设备和对应驱动。配置好 CUPS 共享数据目录后：
 
 ```bash
-CUPS_CONSOLE_ADDR=0.0.0.0:18767 make run
-```
-
-## API
-
-```bash
-TOKEN=$(cat ./data/api-token)
-curl http://127.0.0.1:18767/api/v1/health
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/readyz
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/devices
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/printers/<printer-name>/capabilities
-curl -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:18767/api/v1/printers/<printer-name>/capabilities?refresh=1"
-curl -H "Authorization: Bearer $TOKEN" -F file=@example.pdf http://127.0.0.1:18767/api/v1/files
-curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18767/api/v1/print-jobs/<job-id>/cancel
-```
-
-## Docker
-
-```bash
+git clone https://github.com/EraAsh/cups-console.git
+cd cups-console
 docker compose up -d --build
-docker compose ps
 curl http://127.0.0.1:18767/api/v1/health
 ```
 
-卷用途：`.data` 存 Token/任务/上传；`.etc` 存 CUPS 配置和队列；`.spool` 存 CUPS spool；`.drivers` 存驱动数据。USB 映射用于本地打印机，生产环境尽量只映射实际设备。
+Compose 默认 Web `127.0.0.1:18767`、CUPS `127.0.0.1:631` 只绑定本机。公网使用请放在自行管理的 HTTPS 反代后面；不要直接公开 CUPS。默认管理员账号/密码由环境配置提供，首次登录后必须修改。更完整准备步骤见 [Docker 部署说明](docs/deployment.md)。
 
-注意：compose 默认指向 `../cups-web/.data`、`../cups-web/.etc`、`../cups-web/.drivers`，即复用原 CUPS 部署的配置与驱动目录。若这些目录不存在或为空，容器会看到空 `printers.conf` 和空队列，启动时直接报 `cupsd exited before readiness`。2026-12-30 真机逐项复核：`apparmor:unconfined`、`/run/udev`、`/run/dbus/system_bus_socket` 三项在本镜像上均可去掉（去掉后容器启动、队列、USB 节点、capabilities 仍正常），默认 compose 已不包含它们；若换主机或换基础镜像后 USB 异常，再按此顺序逐步加回排查。
+### OpenWrt 轻量版
 
-## 普通文档打印（纸张 / 水印 / 预览）
+IPK 面向 x86-64、通用 arm64、armv7、mipsle；需要 opkg、CUPS 客户端，LuCI 需要相应兼容组件。轻量版不含 LibreOffice/OCR/OpenCV。先核对路由器架构和可用空间。见 [安装说明](docs/openwrt.md)。**尚未路由器实机验收。**
 
-- 纸张、纸张类型、纸盒、方向、缩放、页码范围、边距、水印全部按 capabilities 校验，并真实传给 `lp`（media / media-type / InputSlot / orientation-requested / scaling / fit-to-page / page-ranges / page-set / page-left…）。
-- 自定义纸张支持 mm/inch，50–1200 mm 限制，并按设备纸张范围校验；纸张预设与打印预设通过 `/api/v1/paper-presets`、`/api/v1/presets` 持久化。
-- 预览：`GET /api/v1/files/{id}/preview/info` 返回 PDF 页数/页面尺寸（mm）或图片像素尺寸；`GET /api/v1/files/{id}/preview?page=N` 返回 PNG 缩略图，依赖容器内 poppler（pdfinfo/pdftoppm），8 秒超时、最多 200 页。
-- 水印：提交前由 `watermark.py`（Python + Pillow + `fonts-wqy-zenhei` 中文字体）把 PDF 每页/图片栅格化、叠加文字、输出到随机临时目录的新文件，再交给 CUPS；原上传文件不覆盖，打印结束后删除临时目录。支持中文；TXT 不支持水印；PDF 超过 50 页拒绝水印处理；栅格化输出默认 150 dpi。
+### ESP32 代理
+
+ESP32/ESP32-S3 固件是实验性构建，目标是 Wi-Fi 配网后用受限缓冲代理文件到配置的控制台。刷机、分区和接口见 [ESP32 文档](docs/esp32.md)。**尚未实机烧录、接打印机或验证公网 TLS/OTA。**
+
+### 微信小程序与云端中继
+
+当前源码在 `miniprogram/`，需开发者填写自有 AppID 和 HTTPS 服务器地址，并在微信公众平台配置合法域名。现在通过 HTTPS 直连控制台 API；云端中继、设备扫码绑定、WSS 隧道和云托管部署文档尚未实现。见 [小程序接入](docs/miniprogram.md)。
+
+## 配置、端口与数据
+
+| 配置 | 默认/用途 |
+|---|---|
+| `CUPS_CONSOLE_ADDR` | 容器内监听地址，Compose 为 `0.0.0.0:18767` |
+| `CUPS_CONSOLE_DATA_DIR` | 应用持久目录，Compose 为 `/data` |
+| `CUPS_CONSOLE_API_TOKEN` | 可选 API 兼容令牌；不应写入公开仓库 |
+| `CUPS_CONSOLE_ADMIN_USER` / `CUPS_CONSOLE_ADMIN_PASSWORD` | 管理员账户配置；密码需妥善保管并首次登录后修改 |
+
+| 端口 | 默认用途 |
+|---|---|
+| 18767/tcp | Web/API，Compose 默认仅 NAS 本机 |
+| 631/tcp | CUPS，Compose 默认仅 NAS 本机 |
+
+| Compose 数据卷 | 内容 |
+|---|---|
+| `../cups-web/.data:/data` | 任务、索引、上传和应用令牌数据 |
+| `../cups-web/.etc:/etc/cups` | CUPS 配置、队列及 PPD |
+| `./.spool:/var/spool/cups` | CUPS spool |
+| `../cups-web/.drivers:/opt/cups-drivers/data` | 驱动数据 |
+| `/dev/bus/usb:/dev/bus/usb` | USB 设备访问（按实际部署收紧） |
+
+启动前确认 Compose 引用的是已有且非空的 CUPS 配置目录，避免新容器看到空队列。完整运行形态以当前 `docker-compose.yml`、`Dockerfile` 和代码为准。
+
+## 设备绑定
+
+**云端设备 ID/二维码绑定尚未实现。** 当前本地控制台使用现有管理员登录和 API 鉴权；ESP32 自有令牌由开发配置流程提供。计划中的 UUID、二维码和重新生成/撤销语义尚未发布，不要按本文预期部署或扫码。
+
+## 安全与隐私
+
+- 管理界面应限制在可信局域网或经过身份验证的 HTTPS 反代后面。
+- 不要将 API Token、管理员密码、设备密钥、二维码校验码提交 Git 或分享给无关人员。
+- 上传文件用于用户发起的工作流；避免把敏感证件/票据交给未经信任的云服务。云中继未上线。
+- 临时文件由服务端清理逻辑管理；手工部署/卸载前请备份并核对数据目录。不要在未备份时清目录。
+- 黑白打印机的照片功能只做排版预览，不代表支持彩色纸面输出。
+
+## 已知限制
+
+- ESP32 与 OpenWrt 都没有真实硬件验收。
+- 微信小程序未通过微信开发者工具或手机真机验收，仍为直连控制台版本。
+- 公网合法域名、HTTPS 上传/下载、设备绑定及 WSS 云中继尚未验证/实现。
+- 纸张、颜色、双面和扫描能力受 CUPS 队列、驱动及 SANE 实际能力限制。
+
+## 常见问题
+
+- **看不到打印机**：先在 CUPS 环境确认 `lpstat -p` 有队列；检查 `.etc` 挂载是否正确，USB 使用时检查宿主机和容器设备映射及对应过滤器。
+- **扫描一直转圈**：确认 SANE 后端、USB 权限和 `scanimage -L`；检查任务状态和服务端日志，不要重复启动多个扫描任务。
+- **USB 被 `usblp` 占用**：先按内核日志和设备实际占用排查；不要在没有确认时卸载宿主机驱动或重启 NAS。
+- **小程序连接失败**：确认用户填写的地址可达、登录有效且 HTTPS 证书有效；发布版需在微信公众平台配置 request/uploadFile/downloadFile 合法域名。云端中继还未实现。
+- **ESP32 云端不在线**：当前实验固件需要显式配置上游地址和设备令牌；项目没有 NINGE 云端兼容承诺。
+
+## 开发与测试
+
+Go 1.24+、Node.js 及 web lockfile 所需依赖：
+
+```bash
+npm --prefix web ci
+npm --prefix web run typecheck
+npm --prefix web run test
+npm --prefix web run build
+gofmt -w cmd/server/*.go
+go vet ./...
+go test ./... -count=1
+go test -race ./cmd/server -count=1
+go build -trimpath -o bin/cups-console ./cmd/server
+node miniprogram/tests/structure.test.js
+node miniprogram/tests/api.test.js
+```
+
+小程序目前只有 Node Mock/结构测试，不等于微信 DevTools 编译。
+
+```text
+cmd/server/   Go API、CUPS、IPP、扫描和嵌入式轻量页面
+web/          Vue 完整版控制台
+miniprogram/  微信原生六页和 Mock 测试
+openwrt/      OpenWrt Makefile、LuCI、procd、UCI 与 IPK 打包
+esp32/        ESP-IDF 实验代理固件
+Dockerfile    完整版镜像
+```
+
+## API 与协议
+
+基础 Web API 见 [OpenAPI 3.0.3](docs/openapi.json)。小程序 API 见 [小程序文档](docs/miniprogram.md)。云端中继协议尚未冻结，后续发布时会新增单独规范并同步 OpenAPI。
+
+## 许可证与致谢
+
+本项目按 [MIT License](LICENSE) 发布。感谢 CUPS、OpenWrt、ESP-IDF 及其开源社区。
+
+## 旧名称迁移说明
+
+本项目品牌从 cups-console 迁移到 **印桥 PrintBridge**。GitHub 仓库 URL、Go module 兼容路径及现有部署路径暂时保持不变，避免破坏现有 clone、Compose 和链接；本说明是 README 中唯一使用旧项目名的地方。
